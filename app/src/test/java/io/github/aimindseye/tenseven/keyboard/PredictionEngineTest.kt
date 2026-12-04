@@ -191,6 +191,17 @@ class PredictionEngineTest {
         assertEquals("don't", e.predict("dont")[1])
     }
 
+    @Test
+    fun britishListPutsUkSpellingFirst() {
+        val lexicon =
+            File("src/main/res/raw/words_en_gb.tsv").useLines { Lexicon.parse(it, PredictionEngine.CORE_WORDS) }
+        val e = PredictionEngine()
+        e.setBase(lexicon)
+        assertEquals("colour", e.predict("colo")[1])
+        assertTrue(e.predict("organis").contains("organisation"))
+        assertTrue(e.predict("organiz").none { it.startsWith("organiz") })
+    }
+
     private fun toLetters(n: Int): String {
         var x = n
         val sb = StringBuilder()

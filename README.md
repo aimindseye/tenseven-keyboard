@@ -12,6 +12,20 @@
 A small input method for phones with a physical keyboard (built for the Unihertz Titan 2). It types straight from the
 hardware keys and draws nothing on screen except a thin word bar. It has no internet permission.
 
+## Install
+
+Each version is a signed APK on the [releases page](https://github.com/aimindseye/tenseven-keyboard/releases). To get
+every update without checking, install it with [Obtainium](https://github.com/ImranR98/Obtainium), which takes apps
+straight from GitHub releases:
+
+1. Install [Obtainium](https://github.com/ImranR98/Obtainium/releases).
+2. In Obtainium, tap **Add App**, paste `https://github.com/aimindseye/tenseven-keyboard` as the source and tap
+   **Add**.
+3. Tap **Install**. Obtainium checks for new releases and offers each update.
+
+Then open TenSeven Keyboard and follow the setup wizard to turn it on. Every release is signed with the same key, so
+updates install over the top and keep your learned words.
+
 ## How it works
 
 - **Type with the physical keys.** No on-screen QWERTY.
@@ -30,6 +44,12 @@ hardware keys and draws nothing on screen except a thin word bar. It has no inte
 - **Spanish, French and German.** Pick word bar languages in the wizard's Typing step (30,000 words each, also from
   AOSP). There is no language switch: every chosen language suggests at once. Accents are optional, so `senor` offers
   `señor`, `fur` offers `für` and `ecole` offers `école`.
+- **British spelling.** Turn it on under the languages in Typing and English uses AOSP's UK list, with `colour`,
+  `organise` and `travelled` ranked above the US spellings.
+- **Small fixes.** A lone `i` (and `i'm`, `i'll`, `i've`, `i'd`) becomes `I` when you type a space or punctuation, and
+  the space after a picked word is removed when you type `.` `,` `!` or `?` (not `!` or `?` with French on, where
+  the space is correct). Backspace right after the space puts the small `i` back. *Fix small slips* in Typing turns
+  both off. Never in password, email, web address or terminal fields.
 - **Word pairs.** The keyboard learns which word you usually type after another ("thank" then "you") and puts it first.
   It shows no bar between words for this. Learned words and pairs stay on the phone, are capped, and are erased by
   *Forget learned words*.

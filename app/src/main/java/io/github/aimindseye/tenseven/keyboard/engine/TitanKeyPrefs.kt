@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
 
-class TitanKeyPrefs(
-    context: Context,
+class TitanKeyPrefs internal constructor(
+    private val prefs: SharedPreferences,
 ) {
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("titankey_prefs", Context.MODE_PRIVATE)
+    constructor(context: Context) :
+        this(context.applicationContext.getSharedPreferences("titankey_prefs", Context.MODE_PRIVATE))
 
     // Parsed once and refreshed whenever the list is saved, not re-parsed on every Space press.
     @Volatile
@@ -29,6 +29,11 @@ class TitanKeyPrefs(
     var autoPairBrackets: Boolean
         get() = prefs.getBoolean("auto_pair_brackets", false)
         set(value) = prefs.edit().putBoolean("auto_pair_brackets", value).apply()
+
+    /** Small fixes as you type: a lone "i" becomes "I", and a picked word's space goes before . , ! ? */
+    var autoFix: Boolean
+        get() = prefs.getBoolean("auto_fix", true)
+        set(value) = prefs.edit().putBoolean("auto_fix", value).apply()
 
     var autoCapitalize: Boolean
         get() = prefs.getBoolean("auto_capitalize", true)
@@ -59,6 +64,11 @@ class TitanKeyPrefs(
     var languages: Set<String>
         get() = cleanLanguages(prefs.getStringSet(KEY_LANGUAGES, null))
         set(value) = prefs.edit().putStringSet(KEY_LANGUAGES, cleanLanguages(value)).apply()
+
+    /** English suggestions use British spelling ("colour", "organise") instead of US spelling. */
+    var britishSpelling: Boolean
+        get() = prefs.getBoolean("british_spelling", false)
+        set(value) = prefs.edit().putBoolean("british_spelling", value).apply()
 
     /** Off means TitanKey never remembers anything you type. */
     var learnWords: Boolean

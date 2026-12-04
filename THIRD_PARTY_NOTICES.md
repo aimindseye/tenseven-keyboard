@@ -14,12 +14,12 @@ PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 
 ## AOSP LatinIME word lists (Apache License 2.0)
 
-`app/src/main/res/raw/words_en.tsv`, `words_es.tsv`, `words_fr.tsv` and `words_de.tsv` are derived from
-`dictionaries/en_US_wordlist.combined.gz`, `es_wordlist.combined.gz`, `fr_wordlist.combined.gz` and
+`app/src/main/res/raw/words_en.tsv`, `words_en_gb.tsv`, `words_es.tsv`, `words_fr.tsv` and `words_de.tsv` are derived
+from `dictionaries/en_US_wordlist.combined.gz`, `en_GB_wordlist.combined.gz`, `es_wordlist.combined.gz`, `fr_wordlist.combined.gz` and
 `de_wordlist.combined.gz` of the Android Open Source Project's LatinIME keyboard (as kept by LineageOS, branch
 `lineage-22.1`), Copyright (c) 2008 The Android Open Source Project, Apache License 2.0 (see LICENSE). Changes: the
 50,000 (English) or 30,000 (others) most frequent entries kept, entries marked
-possibly offensive or not a word removed, reformatted as `word<TAB>frequency`. Regenerate with
+possibly offensive or not a word removed, British spellings ranked above US ones in the UK list, reformatted as `word<TAB>frequency`. Regenerate with
 `tools/build-word-list.py`, which pins the source by SHA-256.
 
 ## Unicode emoji data and CLDR annotations (Unicode License v3)
