@@ -7,17 +7,17 @@ enum class KeyModState {
     OFF,
     ONE_SHOT,
     LOCKED,
-    CHORDING
+    CHORDING,
 }
 
 data class ModSnapshot(
     val shift: KeyModState = KeyModState.OFF,
     val alt: KeyModState = KeyModState.OFF,
-    val sym: KeyModState = KeyModState.OFF
+    val sym: KeyModState = KeyModState.OFF,
 )
 
 class ModifierStateMachine(
-    private val doubleTapWindowMs: Long = 320L
+    private val doubleTapWindowMs: Long = 320L,
 ) {
     var shiftState = KeyModState.OFF
         private set
@@ -42,7 +42,10 @@ class ModifierStateMachine(
         }
     }
 
-    fun onModifierDown(keyCode: Int, repeatCount: Int): Boolean {
+    fun onModifierDown(
+        keyCode: Int,
+        repeatCount: Int,
+    ): Boolean {
         if (repeatCount > 0) return true // Ignore hardware key repeat on modifiers
         val now = SystemClock.uptimeMillis()
 
@@ -53,45 +56,54 @@ class ModifierStateMachine(
                 lastShiftTap = now
                 true
             }
+
             KeyEvent.KEYCODE_ALT_RIGHT, KeyEvent.KEYCODE_ALT_LEFT -> {
                 altChordUsed = false
                 altState = nextDownState(altState, now, lastAltTap)
                 lastAltTap = now
                 true
             }
+
             KeyEvent.KEYCODE_SYM -> {
                 symChordUsed = false
                 symState = nextDownState(symState, now, lastSymTap)
                 lastSymTap = now
                 true
             }
-            else -> false
+
+            else -> {
+                false
+            }
         }
     }
 
-    fun onModifierUp(keyCode: Int): Boolean {
-        return when (keyCode) {
+    fun onModifierUp(keyCode: Int): Boolean =
+        when (keyCode) {
             KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT -> {
                 if (shiftState == KeyModState.CHORDING) {
                     shiftState = if (shiftChordUsed) KeyModState.OFF else KeyModState.ONE_SHOT
                 }
                 true
             }
+
             KeyEvent.KEYCODE_ALT_RIGHT, KeyEvent.KEYCODE_ALT_LEFT -> {
                 if (altState == KeyModState.CHORDING) {
                     altState = if (altChordUsed) KeyModState.OFF else KeyModState.ONE_SHOT
                 }
                 true
             }
+
             KeyEvent.KEYCODE_SYM -> {
                 if (symState == KeyModState.CHORDING) {
                     symState = if (symChordUsed) KeyModState.OFF else KeyModState.ONE_SHOT
                 }
                 true
             }
-            else -> false
+
+            else -> {
+                false
+            }
         }
-    }
 
     fun consumeActiveOneShots() {
         if (shiftState == KeyModState.CHORDING) shiftChordUsed = true
@@ -109,11 +121,14 @@ class ModifierStateMachine(
         symState = KeyModState.OFF
     }
 
-    private fun nextDownState(current: KeyModState, now: Long, lastTap: Long): KeyModState {
-        return when {
+    private fun nextDownState(
+        current: KeyModState,
+        now: Long,
+        lastTap: Long,
+    ): KeyModState =
+        when {
             current == KeyModState.LOCKED -> KeyModState.OFF
             now - lastTap <= doubleTapWindowMs -> KeyModState.LOCKED
             else -> KeyModState.CHORDING
         }
-    }
 }

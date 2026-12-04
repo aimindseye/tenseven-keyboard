@@ -53,7 +53,7 @@ aapt2="$bt/aapt2"
 ./gradlew --no-daemon -Ptenseven.versionName="$version" -Ptenseven.versionCode="$code" \
   :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
 
-apk="$(ls app/build/outputs/apk/release/*-release.apk 2>/dev/null | head -n1 || true)"
+apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*-release.apk' -print -quit 2>/dev/null || true)"
 [[ -n "$apk" ]] || { echo "ERROR: no signed release APK was produced; the key was not picked up." >&2; exit 1; }
 
 # Verify before packaging: signature, package, version, and no debug flag.

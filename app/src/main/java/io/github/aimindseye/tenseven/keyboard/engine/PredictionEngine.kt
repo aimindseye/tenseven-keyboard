@@ -17,7 +17,7 @@ import kotlin.math.min
 class PredictionEngine(
     private val userFile: File? = null,
     private val writer: Executor = Executor { it.run() },
-    baseWords: List<String> = CORE_WORDS
+    baseWords: List<String> = CORE_WORDS,
 ) {
     private var words: Array<String> = emptyArray()
     private var freq: IntArray = IntArray(0)
@@ -101,7 +101,10 @@ class PredictionEngine(
      * Up to 3 candidates for the BB10 bar: [Left (second best), Center (best), Right (third)].
      * Empty slots are "".
      */
-    fun predict(prefix: String, preserveCaseOf: String = prefix): List<String> {
+    fun predict(
+        prefix: String,
+        preserveCaseOf: String = prefix,
+    ): List<String> {
         val query = prefix.trim().lowercase()
         if (query.isEmpty()) return emptyList()
 
@@ -135,10 +138,16 @@ class PredictionEngine(
         }
     }
 
-    private fun score(index: Int, query: String): Int =
-        freq[index] + if (words[index] == query) EXACT_BONUS else 0
+    private fun score(
+        index: Int,
+        query: String,
+    ): Int = freq[index] + if (words[index] == query) EXACT_BONUS else 0
 
-    private fun insertTop(top: MutableList<Int>, index: Int, query: String) {
+    private fun insertTop(
+        top: MutableList<Int>,
+        index: Int,
+        query: String,
+    ) {
         val s = score(index, query)
         if (top.size == TOP && s <= score(top.last(), query)) return
         var pos = top.size
@@ -157,7 +166,10 @@ class PredictionEngine(
         return lo
     }
 
-    private fun qwertyDistance(a: String, b: String): Float {
+    private fun qwertyDistance(
+        a: String,
+        b: String,
+    ): Float {
         val len = min(a.length, b.length)
         var cost = abs(a.length - b.length) * 0.8f
         for (i in 0 until len) {
@@ -169,12 +181,16 @@ class PredictionEngine(
         return cost
     }
 
-    private fun applyCaseStyle(candidate: String, template: String): String = when {
-        template.isEmpty() -> candidate
-        template.length > 1 && template.all { it.isUpperCase() } -> candidate.uppercase()
-        template.first().isUpperCase() -> candidate.replaceFirstChar { it.uppercaseChar() }
-        else -> candidate
-    }
+    private fun applyCaseStyle(
+        candidate: String,
+        template: String,
+    ): String =
+        when {
+            template.isEmpty() -> candidate
+            template.length > 1 && template.all { it.isUpperCase() } -> candidate.uppercase()
+            template.first().isUpperCase() -> candidate.replaceFirstChar { it.uppercaseChar() }
+            else -> candidate
+        }
 
     companion object {
         const val MAX_LEARNED = 5000
@@ -186,27 +202,49 @@ class PredictionEngine(
 
         fun isLearnable(w: String): Boolean = w.length in 2..32 && w.all { it.isLetter() }
 
-        private val NEIGHBORS = mapOf(
-            'q' to "wa", 'w' to "qeas", 'e' to "wrsd", 'r' to "etdf", 't' to "ryfg",
-            'y' to "tugh", 'u' to "yihj", 'i' to "uojk", 'o' to "ipkl", 'p' to "ol",
-            'a' to "qwsz", 's' to "awedxz", 'd' to "serfcx", 'f' to "drtgvc", 'g' to "ftyhbv",
-            'h' to "gyujnb", 'j' to "huikmn", 'k' to "jiolm", 'l' to "kop",
-            'z' to "asx", 'x' to "zsdc", 'c' to "xdfv", 'v' to "cfgb", 'b' to "vghn",
-            'n' to "bhjm", 'm' to "njk"
-        )
+        private val NEIGHBORS =
+            mapOf(
+                'q' to "wa",
+                'w' to "qeas",
+                'e' to "wrsd",
+                'r' to "etdf",
+                't' to "ryfg",
+                'y' to "tugh",
+                'u' to "yihj",
+                'i' to "uojk",
+                'o' to "ipkl",
+                'p' to "ol",
+                'a' to "qwsz",
+                's' to "awedxz",
+                'd' to "serfcx",
+                'f' to "drtgvc",
+                'g' to "ftyhbv",
+                'h' to "gyujnb",
+                'j' to "huikmn",
+                'k' to "jiolm",
+                'l' to "kop",
+                'z' to "asx",
+                'x' to "zsdc",
+                'c' to "xdfv",
+                'v' to "cfgb",
+                'b' to "vghn",
+                'n' to "bhjm",
+                'm' to "njk",
+            )
 
-        val CORE_WORDS: List<String> = (
-            "the to and a of in is it you that for on with are as be this have from or one had by word but " +
-                "not what all were we when your can said there use an each which she do how their if will up " +
-                "other about out many then them these so some her would make like him into time has look two " +
-                "more write go see number no way could people my than first water been call who oil its now " +
-                "find long down day did get come made may part just know take good think also back after work " +
-                "well even want because any give most us here need right still should where let great same " +
-                "please thanks thank meeting tomorrow today tonight morning afternoon evening weekend message " +
-                "email check update working running building testing issue fixed ready done git commit push " +
-                "pull branch merge status diff log sudo grep ssh adb shell install build debug release kotlin " +
-                "android compose service function class object val var return import package private public " +
-                "override null true false string int boolean list map filter config server local"
+        val CORE_WORDS: List<String> =
+            (
+                "the to and a of in is it you that for on with are as be this have from or one had by word but " +
+                    "not what all were we when your can said there use an each which she do how their if will up " +
+                    "other about out many then them these so some her would make like him into time has look two " +
+                    "more write go see number no way could people my than first water been call who oil its now " +
+                    "find long down day did get come made may part just know take good think also back after work " +
+                    "well even want because any give most us here need right still should where let great same " +
+                    "please thanks thank meeting tomorrow today tonight morning afternoon evening weekend message " +
+                    "email check update working running building testing issue fixed ready done git commit push " +
+                    "pull branch merge status diff log sudo grep ssh adb shell install build debug release kotlin " +
+                    "android compose service function class object val var return import package private public " +
+                    "override null true false string int boolean list map filter config server local"
             ).split(' ').distinct()
     }
 }

@@ -10,7 +10,15 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TouchpadGestureRecognizerTest {
-    private fun swipe(r: TouchpadGestureRecognizer, x0: Float, y0: Float, x1: Float, y1: Float, t0: Long = 1000, ms: Long = 150): PadGesture? {
+    private fun swipe(
+        r: TouchpadGestureRecognizer,
+        x0: Float,
+        y0: Float,
+        x1: Float,
+        y1: Float,
+        t0: Long = 1000,
+        ms: Long = 150,
+    ): PadGesture? {
         r.onDown(x0, y0, t0)
         r.onMove((x0 + x1) / 2, (y0 + y1) / 2)
         return r.onUp(x1, y1, t0 + ms)

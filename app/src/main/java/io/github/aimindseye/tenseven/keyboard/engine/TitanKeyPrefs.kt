@@ -4,8 +4,9 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
 
-class TitanKeyPrefs(context: Context) {
-
+class TitanKeyPrefs(
+    context: Context,
+) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences("titankey_prefs", Context.MODE_PRIVATE)
 
@@ -73,7 +74,10 @@ class TitanKeyPrefs(context: Context) {
         substitutionCache = clean
     }
 
-    fun putSubstitution(trigger: String, expansion: String) {
+    fun putSubstitution(
+        trigger: String,
+        expansion: String,
+    ) {
         val updated = getSubstitutions().toMutableMap()
         updated[trigger] = expansion
         saveSubstitutions(updated)
@@ -91,14 +95,15 @@ class TitanKeyPrefs(context: Context) {
         const val MAX_EXPANSION = 200
         const val MAX_SUBSTITUTIONS = 100
 
-        val DEFAULT_SUBSTITUTIONS = mapOf(
-            "br" to "{}",
-            "sq" to "[]",
-            "ar" to "->",
-            "far" to "=>",
-            "td" to "TODO: ",
-            "omw" to "On my way!"
-        )
+        val DEFAULT_SUBSTITUTIONS =
+            mapOf(
+                "br" to "{}",
+                "sq" to "[]",
+                "ar" to "->",
+                "far" to "=>",
+                "td" to "TODO: ",
+                "omw" to "On my way!",
+            )
 
         /** Triggers are lowercase letters/digits only; expansions are length capped. Bad entries are dropped. */
         fun sanitize(map: Map<String, String>): Map<String, String> {

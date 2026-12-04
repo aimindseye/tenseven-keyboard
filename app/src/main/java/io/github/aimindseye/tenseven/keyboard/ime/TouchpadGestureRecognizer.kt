@@ -7,7 +7,9 @@ enum class PadZone { LEFT, CENTER, RIGHT }
 
 sealed class PadGesture {
     /** Quick swipe up: pick the word suggestion in [zone]. */
-    data class FlickUp(val zone: PadZone) : PadGesture()
+    data class FlickUp(
+        val zone: PadZone,
+    ) : PadGesture()
 
     /** Quick swipe left: delete the previous word. */
     data object SwipeLeft : PadGesture()
@@ -24,7 +26,7 @@ sealed class PadGesture {
  */
 class TouchpadGestureRecognizer(
     private val keyGuardMs: Long = KEY_GUARD_MS,
-    private val maxDurationMs: Long = MAX_DURATION_MS
+    private val maxDurationMs: Long = MAX_DURATION_MS,
 ) {
     private var down = false
     private var ignored = false
@@ -43,7 +45,11 @@ class TouchpadGestureRecognizer(
         lastKeyTime = timeMs
     }
 
-    fun onDown(x: Float, y: Float, timeMs: Long) {
+    fun onDown(
+        x: Float,
+        y: Float,
+        timeMs: Long,
+    ) {
         down = true
         ignored = lastKeyTime != Long.MIN_VALUE && timeMs - lastKeyTime < keyGuardMs
         startX = x
@@ -53,7 +59,10 @@ class TouchpadGestureRecognizer(
         startTime = timeMs
     }
 
-    fun onMove(x: Float, y: Float) {
+    fun onMove(
+        x: Float,
+        y: Float,
+    ) {
         if (!down) return
         lastX = x
         lastY = y
@@ -65,7 +74,11 @@ class TouchpadGestureRecognizer(
     }
 
     /** Finger lifted at ([x], [y]): returns the gesture, or null if this was not one. */
-    fun onUp(x: Float, y: Float, timeMs: Long): PadGesture? {
+    fun onUp(
+        x: Float,
+        y: Float,
+        timeMs: Long,
+    ): PadGesture? {
         if (!down) return null
         val wasIgnored = ignored
         down = false
@@ -75,11 +88,17 @@ class TouchpadGestureRecognizer(
         val dx = x - startX
         val dy = y - startY
         return when {
-            dy <= -MIN_FLICK_UP && abs(dy) > abs(dx) * FLICK_RATIO ->
+            dy <= -MIN_FLICK_UP && abs(dy) > abs(dx) * FLICK_RATIO -> {
                 PadGesture.FlickUp(zoneOf(startX))
-            dx <= -MIN_SWIPE_LEFT && abs(dx) > abs(dy) * SWIPE_RATIO ->
+            }
+
+            dx <= -MIN_SWIPE_LEFT && abs(dx) > abs(dy) * SWIPE_RATIO -> {
                 PadGesture.SwipeLeft
-            else -> null
+            }
+
+            else -> {
+                null
+            }
         }
     }
 
@@ -93,10 +112,11 @@ class TouchpadGestureRecognizer(
         private const val LEFT_END = 0.34f
         private const val CENTER_END = 0.67f
 
-        fun zoneOf(normX: Float): PadZone = when {
-            normX < LEFT_END -> PadZone.LEFT
-            normX < CENTER_END -> PadZone.CENTER
-            else -> PadZone.RIGHT
-        }
+        fun zoneOf(normX: Float): PadZone =
+            when {
+                normX < LEFT_END -> PadZone.LEFT
+                normX < CENTER_END -> PadZone.CENTER
+                else -> PadZone.RIGHT
+            }
     }
 }

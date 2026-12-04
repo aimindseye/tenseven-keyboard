@@ -1,10 +1,10 @@
 package io.github.aimindseye.tenseven.keyboard
 
 import io.github.aimindseye.tenseven.keyboard.engine.PredictionEngine
-import java.io.File
-import org.junit.Test
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
 
 class PredictionEngineTest {
     private fun engine(file: File? = null) = PredictionEngine(file, baseWords = listOf("thanks", "that", "the", "them", "this"))
@@ -39,7 +39,10 @@ class PredictionEngineTest {
 
     @Test
     fun learningAddsWordsButOnlyLettersAndNeverPersistsUntilAsked() {
-        val dir = java.nio.file.Files.createTempDirectory("tk").toFile()
+        val dir =
+            java.nio.file.Files
+                .createTempDirectory("tk")
+                .toFile()
         val file = File(dir, "words.tsv")
         val e = engine(file)
         e.learnWord("zebra")
@@ -55,7 +58,10 @@ class PredictionEngineTest {
 
     @Test
     fun clearLearnedForgetsEverything() {
-        val dir = java.nio.file.Files.createTempDirectory("tk").toFile()
+        val dir =
+            java.nio.file.Files
+                .createTempDirectory("tk")
+                .toFile()
         val file = File(dir, "words.tsv")
         val e = engine(file)
         e.learnWord("zebra")

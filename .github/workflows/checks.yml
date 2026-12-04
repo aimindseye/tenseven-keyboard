@@ -1,0 +1,32 @@
+name: Checks
+
+# Static checks that need no Android SDK (tests/run.sh): shellcheck, XML well-formedness, no tracked keys or local
+# SDK files, and no INTERNET permission. Docs-only changes skip this workflow.
+on:
+  pull_request:
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - 'NOTICE'
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'LICENSE'
+      - 'NOTICE'
+
+permissions:
+  contents: read
+
+jobs:
+  static:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install shellcheck and xmllint
+        run: sudo apt-get update && sudo apt-get install -y shellcheck libxml2-utils
+      - name: Static checks
+        run: bash tests/run.sh
