@@ -39,7 +39,6 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.aimindseye.tenseven.keyboard.engine.EmojiIndex
-import io.github.aimindseye.tenseven.keyboard.engine.HoldLetter
 import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
 import io.github.aimindseye.tenseven.keyboard.ime.TouchpadProbe
 
@@ -265,7 +264,10 @@ private fun TypingStep(prefs: TitanKeyPrefs) {
         prefs.doubleSpacePeriod =
             it
     }
-    HoldLetterRow(prefs)
+    SwitchRow("Hold a letter for a capital", "Holding a letter key swaps it between lower and upper case.", prefs.holdToCapitalize) {
+        prefs.holdToCapitalize =
+            it
+    }
     SwitchRow("Close brackets and quotes", "Typing ( [ { or a quote adds the closing one.", prefs.autoPairBrackets) {
         prefs.autoPairBrackets =
             it
@@ -282,37 +284,6 @@ private fun TypingStep(prefs: TitanKeyPrefs) {
         prefs.emojiShortcodes,
     ) { prefs.emojiShortcodes = it }
     SkinToneRow(prefs)
-}
-
-@Composable
-private fun HoldLetterRow(prefs: TitanKeyPrefs) {
-    var choice by remember { mutableStateOf(prefs.holdLetter) }
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text("Holding a letter", style = MaterialTheme.typography.titleMedium)
-        Text(
-            "Capital swaps it between lower and upper case. Symbol types what is printed on the key (hold Q for 0, " +
-                "A for @), like Alt.",
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            for (option in HoldLetter.entries) {
-                val label =
-                    when (option) {
-                        HoldLetter.NOTHING -> "Nothing"
-                        HoldLetter.CAPITAL -> "Capital"
-                        HoldLetter.SYMBOL -> "Symbol"
-                    }
-                if (option == choice) {
-                    Button(onClick = {}) { Text(label) }
-                } else {
-                    OutlinedButton(onClick = {
-                        choice = option
-                        prefs.holdLetter = option
-                    }) { Text(label) }
-                }
-            }
-        }
-    }
 }
 
 @Composable

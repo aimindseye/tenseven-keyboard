@@ -34,7 +34,6 @@ import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import io.github.aimindseye.tenseven.keyboard.R
-import io.github.aimindseye.tenseven.keyboard.engine.HoldLetter
 import io.github.aimindseye.tenseven.keyboard.engine.Lexicon
 import io.github.aimindseye.tenseven.keyboard.engine.PredictionEngine
 import io.github.aimindseye.tenseven.keyboard.engine.SymAndEmojiCatalog
@@ -582,8 +581,8 @@ class TitanKeyImeService :
         mods.consumeActiveOneShots()
         syncHudState()
 
-        if (prefs.holdLetter != HoldLetter.NOTHING) {
-            scheduleHoldLetter(keyCode, baseChar)
+        if (prefs.holdToCapitalize) {
+            scheduleHoldToCapitalize(keyCode, baseChar)
         }
     }
 
@@ -981,7 +980,7 @@ class TitanKeyImeService :
         lastSubstitutionExpansion = null
     }
 
-    private fun scheduleHoldLetter(
+    private fun scheduleHoldToCapitalize(
         keyCode: Int,
         baseChar: Char,
     ) {
@@ -993,11 +992,14 @@ class TitanKeyImeService :
                 if (heldLetterKeyCode == keyCode && prev.equals(baseChar, ignoreCase = true) &&
                     fieldEndsWith(ic, prev.toString())
                 ) {
-                    val symbol = titanAltMap[keyCode]
-                    if (prefs.holdLetter == HoldLetter.SYMBOL && symbol != null) {
-                        replaceHeldLetterWithSymbol(ic, symbol)
-                    } else {
-                        toggleHeldLetterCase(ic, prev)
+                    val toggled = if (prev.isLowerCase()) prev.uppercaseChar() else prev.lowercaseChar()
+                    ic.beginBatchEdit()
+                    ic.deleteSurroundingText(1, 0)
+                    ic.commitText(toggled.toString(), 1)
+                    ic.endBatchEdit()
+                    lastCommittedChar = toggled
+                    if (currentWordBuffer.isNotEmpty()) {
+                        currentWordBuffer.setCharAt(currentWordBuffer.length - 1, toggled)
                     }
                     syncHudState()
                     tickHaptic(55L)
@@ -1006,34 +1008,6 @@ class TitanKeyImeService :
             }
         pendingLongPressRunnable = runnable
         mainHandler.postDelayed(runnable, holdToCapDelayMs)
-    }
-
-    private fun toggleHeldLetterCase(
-        ic: InputConnection,
-        prev: Char,
-    ) {
-        val toggled = if (prev.isLowerCase()) prev.uppercaseChar() else prev.lowercaseChar()
-        ic.beginBatchEdit()
-        ic.deleteSurroundingText(1, 0)
-        ic.commitText(toggled.toString(), 1)
-        ic.endBatchEdit()
-        lastCommittedChar = toggled
-        if (currentWordBuffer.isNotEmpty()) {
-            currentWordBuffer.setCharAt(currentWordBuffer.length - 1, toggled)
-        }
-    }
-
-    /** The held letter becomes the symbol printed on its key, typed as if from the Alt layer. */
-    private fun replaceHeldLetterWithSymbol(
-        ic: InputConnection,
-        symbol: String,
-    ) {
-        ic.beginBatchEdit()
-        ic.deleteSurroundingText(1, 0)
-        if (currentWordBuffer.isNotEmpty()) currentWordBuffer.deleteCharAt(currentWordBuffer.length - 1)
-        commitPunctuation(symbol, ic)
-        ic.endBatchEdit()
-        lastCommittedChar = null
     }
 
     private fun cancelPendingHold() {

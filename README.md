@@ -20,7 +20,6 @@ hardware keys and draws nothing on screen except a thin word bar. It has no inte
 - **Stealth.** In password, private/incognito fields the word bar is hidden and nothing is learned.
 - **Email addresses, web addresses, search boxes** are typed exactly as pressed: no shortcuts, no double-space full
   stop, no learning. (The first prototype broke mail compose To: fields because it rewrote them.)
-- **Hold a letter** for a capital (default), or set it to type the symbol printed on the key (hold Q for 0, A for @).
 - **Settings is a wizard** (Enable, Choose, Typing, Shortcuts, Privacy and test).
 
 ## Words and emoji
