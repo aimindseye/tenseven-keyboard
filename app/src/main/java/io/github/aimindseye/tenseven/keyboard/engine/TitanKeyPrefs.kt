@@ -42,6 +42,16 @@ class TitanKeyPrefs(
         get() = prefs.getBoolean("touchpad_gestures", false)
         set(value) = prefs.edit().putBoolean("touchpad_gestures", value).apply()
 
+    /** Skin tone for emoji that take one: 0 is the default yellow, 1 (light) to 5 (dark). */
+    var emojiSkinTone: Int
+        get() = prefs.getInt("emoji_skin_tone", 0).coerceIn(0, EmojiIndex.TONES)
+        set(value) = prefs.edit().putInt("emoji_skin_tone", value.coerceIn(0, EmojiIndex.TONES)).apply()
+
+    /** Typing ":" then a word (":fire") offers matching emoji in the word bar. */
+    var emojiShortcodes: Boolean
+        get() = prefs.getBoolean("emoji_shortcodes", true)
+        set(value) = prefs.edit().putBoolean("emoji_shortcodes", value).apply()
+
     /** Off means TitanKey never remembers anything you type. */
     var learnWords: Boolean
         get() = prefs.getBoolean("learn_words", true)

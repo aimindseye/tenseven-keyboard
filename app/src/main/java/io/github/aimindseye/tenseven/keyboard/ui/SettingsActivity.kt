@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import io.github.aimindseye.tenseven.keyboard.engine.EmojiIndex
 import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
 import io.github.aimindseye.tenseven.keyboard.ime.TouchpadProbe
 
@@ -277,7 +278,37 @@ private fun TypingStep(prefs: TitanKeyPrefs) {
             "to a keyboard that has a window, so this keeps an invisible one on screen. Takes effect in the next text field.",
         prefs.touchpadGestures,
     ) { prefs.touchpadGestures = it }
+    SwitchRow(
+        "Emoji from the keyboard",
+        "Type a colon and a word, like :fire, and the word bar offers matching emoji.",
+        prefs.emojiShortcodes,
+    ) { prefs.emojiShortcodes = it }
+    SkinToneRow(prefs)
 }
+
+@Composable
+private fun SkinToneRow(prefs: TitanKeyPrefs) {
+    var tone by remember { mutableIntStateOf(prefs.emojiSkinTone) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Emoji skin tone", style = MaterialTheme.typography.titleMedium)
+        Text("Used for hands and people in the emoji sheet and in search.", style = MaterialTheme.typography.bodySmall)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for (t in 0..EmojiIndex.TONES) {
+                val glyph = EmojiIndex.applyTone(TONE_SAMPLE, t)
+                if (t == tone) {
+                    Button(onClick = {}) { Text(glyph) }
+                } else {
+                    OutlinedButton(onClick = {
+                        tone = t
+                        prefs.emojiSkinTone = t
+                    }) { Text(glyph) }
+                }
+            }
+        }
+    }
+}
+
+private const val TONE_SAMPLE = "👋"
 
 @Composable
 private fun ShortcutsStep(prefs: TitanKeyPrefs) {
