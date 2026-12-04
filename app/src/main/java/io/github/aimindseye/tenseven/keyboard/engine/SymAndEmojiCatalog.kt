@@ -2,19 +2,15 @@ package io.github.aimindseye.tenseven.keyboard.engine
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.graphics.Paint
 import android.view.KeyEvent
 import io.github.aimindseye.tenseven.keyboard.R
+import java.util.concurrent.Executor
 
 data class SymKeySpec(
     val keyCode: Int,
     val keyLabel: String,
     val symbol: String,
-)
-
-data class EmojiEntry(
-    val glyph: String,
-    val keywords: String,
-    val tokens: List<String>,
 )
 
 object SymAndEmojiCatalog {
@@ -89,111 +85,85 @@ object SymAndEmojiCatalog {
             "💯",
         )
 
+    private const val PREFS = "titankey_emoji"
+    private const val KEY_USAGE = "emoji_usage"
+    private const val KEY_LEGACY_RECENTS = "recent_emojis"
+    private const val QUICK_SIZE = 10
+
     private var prefs: SharedPreferences? = null
-    private var catalog: List<EmojiEntry> = emptyList()
-    private val recentEmojis = ArrayDeque<String>(10)
 
+    @Volatile
+    private var index: EmojiIndex = EmojiIndex(emptyList())
+    private var usage = EmojiUsage()
+
+    /** Skin tone 0-5 applied to emoji that take one; set from the keyboard's settings. */
+    var skinTone: Int = 0
+
+    /** The quick row: your most used emoji, topped up with a few common ones. */
     val quickEmojis: List<String>
-        get() = buildTopTenDefaults()
+        get() = usage.top(QUICK_SIZE, defaultQuickEmojis.map { EmojiIndex.applyTone(it, toneFor(it)) })
 
-    fun init(context: Context) {
+    /**
+     * Loads usage now and the emoji list on [loader] (parsing it and asking the font which emoji it can draw takes
+     * longer than a key press should wait).
+     */
+    fun init(
+        context: Context,
+        loader: Executor,
+    ) {
         if (prefs == null) {
-            prefs = context.applicationContext.getSharedPreferences("titankey_emoji", Context.MODE_PRIVATE)
-            loadRecents()
+            val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            prefs = p
+            usage = EmojiUsage(p.getString(KEY_USAGE, null))
+            // Earlier versions kept the last 10 emoji; count each once so they stay in the quick row.
+            p
+                .getString(KEY_LEGACY_RECENTS, null)
+                ?.split('\t')
+                ?.reversed()
+                ?.forEach { if (it.isNotBlank()) usage.record(it) }
+            p
+                .edit()
+                .remove(KEY_LEGACY_RECENTS)
+                .putString(KEY_USAGE, usage.serialize())
+                .apply()
         }
-        if (catalog.isEmpty()) {
-            catalog = loadFromRawAsset(context)
+        if (index.size > 0) return
+        val res = context.applicationContext.resources
+        loader.execute {
+            val paint = Paint()
+            val entries =
+                runCatching {
+                    res.openRawResource(R.raw.emoji_en).bufferedReader().useLines { EmojiIndex.parse(it) }
+                }.getOrDefault(emptyList())
+            // Leave out emoji newer than the phone's font, so the grid never shows empty boxes.
+            val drawable =
+                entries.map { e ->
+                    if (paint.hasGlyph(e.glyph)) {
+                        e.copy(toneable = e.toneable && paint.hasGlyph(EmojiIndex.applyTone(e.glyph, 1)))
+                    } else {
+                        null
+                    }
+                }
+            index = EmojiIndex(drawable.filterNotNull())
         }
-    }
-
-    private fun loadFromRawAsset(context: Context): List<EmojiEntry> {
-        return runCatching {
-            context.resources.openRawResource(R.raw.emoji_cldr).bufferedReader().useLines { lines ->
-                lines
-                    .mapNotNull { line ->
-                        val tabIdx = line.indexOf('\t')
-                        if (tabIdx <= 0) return@mapNotNull null
-                        val glyph = line.substring(0, tabIdx).trim()
-                        val kw = line.substring(tabIdx + 1).trim().lowercase()
-                        if (glyph.isEmpty() || kw.isEmpty()) return@mapNotNull null
-                        EmojiEntry(
-                            glyph = glyph,
-                            keywords = kw,
-                            tokens = kw.split(' ').filter { it.isNotEmpty() },
-                        )
-                    }.toList()
-            }
-        }.getOrDefault(emptyList())
-    }
-
-    private fun loadRecents() {
-        val raw = prefs?.getString("recent_emojis", null) ?: return
-        recentEmojis.clear()
-        raw
-            .split('\t')
-            .filter { it.isNotBlank() }
-            .take(10)
-            .forEach { recentEmojis.addLast(it) }
     }
 
     fun recordEmojiUsed(glyph: String) {
-        if (glyph.isBlank()) return
-        recentEmojis.remove(glyph)
-        recentEmojis.addFirst(glyph)
-        while (recentEmojis.size > 10) {
-            recentEmojis.removeLast()
-        }
-        prefs?.edit()?.putString("recent_emojis", recentEmojis.joinToString("\t"))?.apply()
+        usage.record(glyph)
+        prefs?.edit()?.putString(KEY_USAGE, usage.serialize())?.apply()
     }
 
-    private fun buildTopTenDefaults(): List<String> {
-        val merged = LinkedHashSet<String>(10)
-        merged.addAll(recentEmojis)
-        merged.addAll(defaultQuickEmojis)
-        return merged.take(10)
+    fun searchEmojis(
+        query: String,
+        limit: Int = EmojiIndex.RESULTS,
+    ): List<String> {
+        if (EmojiIndex.tokenize(query).isEmpty()) return quickEmojis
+        val found = index.search(query, skinTone, usage, limit)
+        // The emoji sheet falls back to the quick row; the word bar (a smaller limit) shows nothing instead.
+        return if (found.isEmpty() && limit >= EmojiIndex.RESULTS) quickEmojis else found
     }
 
-    /**
-     * Order-independent multi-word prefix search:
-     * Typing "heart blue" or "blue heart" matches any entry where EVERY query token
-     * is a prefix of at least one keyword token.
-     */
-    fun searchEmojis(query: String): List<String> {
-        val queryTokens =
-            query
-                .trim()
-                .lowercase()
-                .split(' ')
-                .filter { it.isNotEmpty() }
-        if (queryTokens.isEmpty()) return buildTopTenDefaults()
+    private fun toneFor(glyph: String): Int = if (glyph in TONEABLE_DEFAULTS) skinTone else 0
 
-        val scored =
-            catalog
-                .asSequence()
-                .mapNotNull { entry ->
-                    // Every typed word must prefix-match at least one keyword token
-                    val allMatch =
-                        queryTokens.all { qTok ->
-                            entry.tokens.any { kTok -> kTok.startsWith(qTok) }
-                        }
-                    if (!allMatch) return@mapNotNull null
-
-                    // Score: exact token hits + earlier position in emoji name rank higher
-                    var score = 0
-                    for (qTok in queryTokens) {
-                        val idx = entry.tokens.indexOfFirst { it.startsWith(qTok) }
-                        if (idx >= 0) {
-                            if (entry.tokens[idx] == qTok) score += 20
-                            score += (10 - idx.coerceAtMost(9))
-                        }
-                    }
-                    if (recentEmojis.contains(entry.glyph)) score += 15
-                    entry.glyph to score
-                }.sortedByDescending { it.second }
-                .map { it.first }
-                .take(10)
-                .toList()
-
-        return scored.ifEmpty { buildTopTenDefaults() }
-    }
+    private val TONEABLE_DEFAULTS = setOf("👍", "🙏")
 }

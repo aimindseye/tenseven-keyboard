@@ -33,6 +33,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.aimindseye.tenseven.keyboard.R
+import io.github.aimindseye.tenseven.keyboard.engine.Lexicon
 import io.github.aimindseye.tenseven.keyboard.engine.PredictionEngine
 import io.github.aimindseye.tenseven.keyboard.engine.SymAndEmojiCatalog
 import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
@@ -83,6 +85,9 @@ class TitanKeyImeService :
 
     private val currentWordBuffer = StringBuilder()
 
+    /** True after a ":" that starts an emoji shortcode; the letters typed after it search emoji. */
+    private var shortcodeActive = false
+
     // Tracks last substitution for single-Backspace undo
     private var lastSubstitutionTrigger: String? = null
     private var lastSubstitutionExpansion: String? = null
@@ -132,7 +137,8 @@ class TitanKeyImeService :
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         prefs = TitanKeyPrefs(this)
         predictor = PredictionEngine(File(filesDir, "user_words.tsv"), ioExecutor)
-        SymAndEmojiCatalog.init(this)
+        loadWordList()
+        SymAndEmojiCatalog.init(this, ioExecutor)
         seenResetToken = prefs.learnedResetToken
         // Android starts this service the moment the keyboard is selected: open the wizard right away.
         openSetupOnce()
@@ -244,6 +250,7 @@ class TitanKeyImeService :
         restarting: Boolean,
     ) {
         super.onStartInputView(info, restarting)
+        SymAndEmojiCatalog.skinTone = prefs.emojiSkinTone
         ensureComposeResumed()
         openSetupOnce()
         if (prefs.touchpadGestures && wantsWindow()) {
@@ -425,8 +432,7 @@ class TitanKeyImeService :
 
             else -> {
                 SymAndEmojiCatalog.keyCodeToSymbol[keyCode]?.let { sym ->
-                    finalizeWordBeforeBoundary()
-                    commitTextWithOptionalPair(sym, ic)
+                    commitPunctuation(sym, ic)
                     lastCommittedChar = null
                     syncHudState()
                 }
@@ -442,8 +448,7 @@ class TitanKeyImeService :
         val altChar = titanAltMap[keyCode] ?: return false
         cancelPendingHold()
         if (event.repeatCount == 0) {
-            finalizeWordBeforeBoundary()
-            currentInputConnection?.let { commitTextWithOptionalPair(altChar, it) }
+            commitPunctuation(altChar)
             lastCommittedChar = null
             mods.consumeActiveOneShots()
             syncHudState()
@@ -502,7 +507,7 @@ class TitanKeyImeService :
 
     private fun tryApplyWordSubstitution(ic: InputConnection): Boolean {
         val typedWord = currentWordBuffer.toString()
-        if (typedWord.isEmpty() || !policy.substitute) return false
+        if (typedWord.isEmpty() || !policy.substitute || shortcodeActive) return false
 
         val sub = prefs.getSubstitutions()[typedWord.lowercase()]
         if (sub == null) {
@@ -609,6 +614,9 @@ class TitanKeyImeService :
         if (currentWordBuffer.isNotEmpty()) {
             currentWordBuffer.deleteCharAt(currentWordBuffer.length - 1)
             syncHudState()
+        } else if (shortcodeActive) {
+            // Deleting the colon itself ends the shortcode.
+            shortcodeActive = false
         }
         lastCommittedChar = null
         lastSpaceTime = 0L
@@ -718,8 +726,7 @@ class TitanKeyImeService :
     }
 
     private fun commitSymbolAndClose(symbol: String) {
-        finalizeWordBeforeBoundary()
-        currentInputConnection?.let { commitTextWithOptionalPair(symbol, it) }
+        commitPunctuation(symbol)
         lastCommittedChar = null
         closeSymSheet()
     }
@@ -730,6 +737,42 @@ class TitanKeyImeService :
         currentInputConnection?.commitText(emoji, 1)
         lastCommittedChar = null
         closeSymSheet()
+    }
+
+    /**
+     * Types a symbol from the Alt layer, a SYM chord or the sheet. An apostrophe inside a word stays part of the word
+     * ("don't" is one word, and is never auto-closed); a colon after a space starts an emoji shortcode (":fire").
+     */
+    private fun commitPunctuation(
+        symbol: String,
+        ic: InputConnection? = currentInputConnection,
+    ) {
+        if (ic == null) return
+        when {
+            symbol == "'" && continuesWord() -> {
+                ic.commitText(symbol, 1)
+                currentWordBuffer.append('\'')
+            }
+
+            symbol == ":" && startsShortcode(ic) -> {
+                finalizeWordBeforeBoundary()
+                ic.commitText(symbol, 1)
+                shortcodeActive = true
+            }
+
+            else -> {
+                finalizeWordBeforeBoundary()
+                commitTextWithOptionalPair(symbol, ic)
+            }
+        }
+    }
+
+    private fun continuesWord(): Boolean = currentWordBuffer.isNotEmpty() && !shortcodeActive && policy.predict
+
+    private fun startsShortcode(ic: InputConnection): Boolean {
+        val enabled = policy.predict && prefs.emojiShortcodes && prefs.showPredictionBar && currentWordBuffer.isEmpty()
+        val before = if (enabled) ic.getTextBeforeCursor(1, 0) else null
+        return before != null && (before.isEmpty() || before[0].isWhitespace())
     }
 
     private fun commitTextWithOptionalPair(
@@ -751,20 +794,40 @@ class TitanKeyImeService :
     private fun applySuggestion(chosen: String) {
         val ic = currentInputConnection ?: return
         val typed = currentWordBuffer.toString()
-        if (typed.isNotEmpty() && !fieldEndsWith(ic, typed)) {
+        if (shortcodeActive) {
+            applyEmojiShortcode(ic, chosen)
+        } else if (typed.isNotEmpty() && !fieldEndsWith(ic, typed)) {
             // The field no longer matches what we think was typed: do nothing rather than edit the wrong text.
             clearWordTracking()
             syncHudState()
-            return
+        } else {
+            ic.beginBatchEdit()
+            if (typed.isNotEmpty()) ic.deleteSurroundingText(typed.length, 0)
+            ic.commitText("$chosen ", 1)
+            ic.endBatchEdit()
+            learn(chosen)
+            clearWordTracking()
+            lastCommittedChar = null
+            lastSpaceTime = SystemClock.uptimeMillis()
+            syncHudState()
         }
-        ic.beginBatchEdit()
-        if (typed.isNotEmpty()) ic.deleteSurroundingText(typed.length, 0)
-        ic.commitText("$chosen ", 1)
-        ic.endBatchEdit()
-        learn(chosen)
+    }
+
+    /** Replaces ":word" with the chosen emoji. */
+    private fun applyEmojiShortcode(
+        ic: InputConnection,
+        emoji: String,
+    ) {
+        val typed = ":" + currentWordBuffer
+        if (fieldEndsWith(ic, typed)) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(typed.length, 0)
+            ic.commitText(emoji, 1)
+            ic.endBatchEdit()
+            if (!policy.stealth) SymAndEmojiCatalog.recordEmojiUsed(emoji)
+        }
         clearWordTracking()
         lastCommittedChar = null
-        lastSpaceTime = SystemClock.uptimeMillis()
         syncHudState()
     }
 
@@ -775,7 +838,25 @@ class TitanKeyImeService :
     ): Boolean = ic.getTextBeforeCursor(text.length, 0)?.toString() == text
 
     private fun learn(word: String) {
-        if (policy.learn && prefs.learnWords) predictor.learnWord(word)
+        if (!policy.learn || !prefs.learnWords) return
+        val before = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString()
+        // The word is already in the field (finalize runs before the space; a suggestion was just committed).
+        val previous = before?.let { WordEdit.previousWord(it.trimEnd(' '), word) }
+        predictor.learnWord(word, previous)
+    }
+
+    /** Parses the bundled word list on the I/O thread, then installs it on the main thread. */
+    private fun loadWordList() {
+        val res = resources
+        ioExecutor.execute {
+            val lexicon =
+                runCatching {
+                    res.openRawResource(R.raw.words_en).bufferedReader().useLines { lines ->
+                        Lexicon.parse(lines, extra = PredictionEngine.CORE_WORDS)
+                    }
+                }.getOrNull() ?: return@execute
+            mainHandler.post { predictor.setBase(lexicon) }
+        }
     }
 
     private fun toggleSymSheet() {
@@ -844,7 +925,11 @@ class TitanKeyImeService :
         val prefix = currentWordBuffer.toString()
         val suggestions =
             if (policy.predict && prefs.showPredictionBar && prefix.isNotEmpty()) {
-                predictor.predict(prefix, preserveCaseOf = prefix)
+                if (shortcodeActive) {
+                    barOrder(SymAndEmojiCatalog.searchEmojis(prefix, limit = BAR_SLOTS))
+                } else {
+                    predictor.predict(prefix, preserveCaseOf = prefix, previous = previousWord(prefix))
+                }
             } else {
                 emptyList()
             }
@@ -864,14 +949,29 @@ class TitanKeyImeService :
             )
     }
 
+    private fun previousWord(current: String): String? {
+        val before = currentInputConnection?.getTextBeforeCursor(CONTEXT_CHARS, 0)?.toString() ?: return null
+        return WordEdit.previousWord(before, current)
+    }
+
     private fun finalizeWordBeforeBoundary() {
-        val w = currentWordBuffer.toString()
-        if (w.length >= 2) learn(w)
+        val w = currentWordBuffer.toString().trimEnd('\'')
+        if (w.length >= 2 && !shortcodeActive) learn(w)
         clearWordTracking()
     }
 
+    /** [best, second, third] as the bar shows them: [second, best, third]. */
+    private fun barOrder(ranked: List<String>): List<String> =
+        when (ranked.size) {
+            0 -> emptyList()
+            1 -> listOf("", ranked[0], "")
+            2 -> listOf(ranked[1], ranked[0], "")
+            else -> listOf(ranked[1], ranked[0], ranked[2])
+        }
+
     private fun clearWordTracking(keepUndo: Boolean = false) {
         currentWordBuffer.clear()
+        shortcodeActive = false
         if (!keepUndo) clearUndoStates()
     }
 
@@ -1019,3 +1119,9 @@ class TitanKeyImeService :
         )
     }
 }
+
+/** How much text before the cursor is read to find the previous word. */
+private const val CONTEXT_CHARS = 64
+
+/** Slots in the word bar. */
+private const val BAR_SLOTS = 3

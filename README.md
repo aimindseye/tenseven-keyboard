@@ -22,6 +22,21 @@ hardware keys and draws nothing on screen except a thin word bar. It has no inte
   stop, no learning. (The first prototype broke mail compose To: fields because it rewrote them.)
 - **Settings is a wizard** (Enable, Choose, Typing, Shortcuts, Privacy and test).
 
+## Words and emoji
+
+- **Word bar.** Suggestions come from a 50,000-word English list (from AOSP's keyboard, Apache 2.0) plus the words
+  you type. Apostrophes are optional: `dont` offers `don't`, `im` offers `I'm`. Typos still find the word: a
+  neighbouring Titan 2 key, a missing, extra or swapped letter.
+- **Word pairs.** The keyboard learns which word you usually type after another ("thank" then "you") and puts it first.
+  It shows no bar between words for this. Learned words and pairs stay on the phone, are capped, and are erased by
+  *Forget learned words*.
+- **Emoji search** uses Unicode's search words, so `lol`, `love` and `lit` work. Emoji the phone's font can't draw are
+  hidden. The quick row shows the emoji you use most.
+- **Skin tone** for hands and people is set in the wizard's Typing step.
+- **`:fire`.** Type a colon after a space, then a word, and the word bar offers matching emoji. Turn it off in Typing.
+
+The lists are rebuilt from pinned sources with `tools/build-word-list.py` and `tools/build-emoji-list.py`.
+
 ## Status
 
 Unit tests, Android Lint, detekt and ktlint pass in CI (see [Quality and CI](#quality-and-ci)). **Not yet tested on a
