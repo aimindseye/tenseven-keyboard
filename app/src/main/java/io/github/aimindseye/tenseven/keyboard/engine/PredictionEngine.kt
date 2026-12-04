@@ -1,6 +1,8 @@
 package io.github.aimindseye.tenseven.keyboard.engine
 
 import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 import java.util.concurrent.Executor
 import kotlin.math.abs
 import kotlin.math.min
@@ -89,10 +91,13 @@ class PredictionEngine(
             runCatching {
                 val tmp = File(file.parentFile, file.name + ".tmp")
                 tmp.writeText(snapshot + "\n")
-                if (!tmp.renameTo(file)) {
-                    file.writeText(snapshot + "\n")
-                    tmp.delete()
-                }
+                // Atomic replace: a crash mid-write leaves the old file, never a half-written one.
+                Files.move(
+                    tmp.toPath(),
+                    file.toPath(),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE,
+                )
             }
         }
     }
