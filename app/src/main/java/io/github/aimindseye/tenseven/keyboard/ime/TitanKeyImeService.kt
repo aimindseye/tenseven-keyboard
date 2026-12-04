@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.ime
+package io.github.aimindseye.tenseven.keyboard.ime
 
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
@@ -29,12 +29,12 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
-import io.github.aimindseye.titankey.engine.PredictionEngine
-import io.github.aimindseye.titankey.engine.SymAndEmojiCatalog
-import io.github.aimindseye.titankey.engine.TitanKeyPrefs
-import io.github.aimindseye.titankey.ui.HudUiState
-import io.github.aimindseye.titankey.ui.SettingsActivity
-import io.github.aimindseye.titankey.ui.TitanKeyHud
+import io.github.aimindseye.tenseven.keyboard.engine.PredictionEngine
+import io.github.aimindseye.tenseven.keyboard.engine.SymAndEmojiCatalog
+import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
+import io.github.aimindseye.tenseven.keyboard.ui.HudUiState
+import io.github.aimindseye.tenseven.keyboard.ui.SettingsActivity
+import io.github.aimindseye.tenseven.keyboard.ui.TitanKeyHud
 import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs

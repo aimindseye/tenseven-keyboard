@@ -22,5 +22,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Titankey"
+rootProject.name = "tenseven-keyboard"
 include(":app")

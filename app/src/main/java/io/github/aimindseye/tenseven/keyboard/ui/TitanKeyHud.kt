@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.ui
+package io.github.aimindseye.tenseven.keyboard.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -17,9 +17,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import io.github.aimindseye.titankey.engine.SymAndEmojiCatalog
-import io.github.aimindseye.titankey.ime.KeyModState
-import io.github.aimindseye.titankey.ime.ModSnapshot
+import io.github.aimindseye.tenseven.keyboard.engine.SymAndEmojiCatalog
+import io.github.aimindseye.tenseven.keyboard.ime.KeyModState
+import io.github.aimindseye.tenseven.keyboard.ime.ModSnapshot
 
 data class HudUiState(
     val visible: Boolean = false,

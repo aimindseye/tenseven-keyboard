@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.ime
+package io.github.aimindseye.tenseven.keyboard.ime
 
 import android.os.SystemClock
 import android.view.KeyEvent

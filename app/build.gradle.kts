@@ -4,11 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 android {
-    namespace = "io.github.aimindseye.titankey"
+    namespace = "io.github.aimindseye.tenseven.keyboard"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "io.github.aimindseye.titankey"
+        applicationId = "io.github.aimindseye.tenseven.keyboard"
         minSdk = 34
         targetSdk = 36
         versionCode = 2

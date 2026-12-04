@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.engine
+package io.github.aimindseye.tenseven.keyboard.engine
 
 import java.io.File
 import java.util.concurrent.Executor

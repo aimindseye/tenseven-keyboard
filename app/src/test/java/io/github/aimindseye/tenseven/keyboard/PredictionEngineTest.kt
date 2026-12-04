@@ -1,6 +1,6 @@
-package io.github.aimindseye.titankey
+package io.github.aimindseye.tenseven.keyboard
 
-import io.github.aimindseye.titankey.engine.PredictionEngine
+import io.github.aimindseye.tenseven.keyboard.engine.PredictionEngine
 import java.io.File
 import org.junit.Test
 import org.junit.Assert.assertEquals

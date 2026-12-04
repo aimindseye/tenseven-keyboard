@@ -1,8 +1,8 @@
-package io.github.aimindseye.titankey
+package io.github.aimindseye.tenseven.keyboard
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo
-import io.github.aimindseye.titankey.ime.FieldPolicy
+import io.github.aimindseye.tenseven.keyboard.ime.FieldPolicy
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue

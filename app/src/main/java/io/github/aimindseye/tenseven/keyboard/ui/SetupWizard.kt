@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.ui
+package io.github.aimindseye.tenseven.keyboard.ui
 
 /** The setup steps, in order. Settings and first-run setup are the same screen, as in the other Sable apps. */
 enum class SetupStep { Enable, Choose, Typing, Shortcuts, PrivacyTest }

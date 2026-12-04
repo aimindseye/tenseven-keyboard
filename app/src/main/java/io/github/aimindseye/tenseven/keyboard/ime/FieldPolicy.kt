@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.ime
+package io.github.aimindseye.tenseven.keyboard.ime
 
 import android.text.InputType
 import android.view.inputmethod.EditorInfo

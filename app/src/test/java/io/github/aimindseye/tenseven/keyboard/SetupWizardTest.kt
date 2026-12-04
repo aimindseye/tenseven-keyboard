@@ -1,8 +1,8 @@
-package io.github.aimindseye.titankey
+package io.github.aimindseye.tenseven.keyboard
 
-import io.github.aimindseye.titankey.ui.ImeStatus
-import io.github.aimindseye.titankey.ui.SetupStep
-import io.github.aimindseye.titankey.ui.SetupWizard
+import io.github.aimindseye.tenseven.keyboard.ui.ImeStatus
+import io.github.aimindseye.tenseven.keyboard.ui.SetupStep
+import io.github.aimindseye.tenseven.keyboard.ui.SetupWizard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

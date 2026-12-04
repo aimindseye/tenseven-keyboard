@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.engine
+package io.github.aimindseye.tenseven.keyboard.engine
 
 import android.content.Context
 import android.content.SharedPreferences

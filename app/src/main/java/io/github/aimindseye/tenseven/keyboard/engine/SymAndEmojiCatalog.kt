@@ -1,9 +1,9 @@
-package io.github.aimindseye.titankey.engine
+package io.github.aimindseye.tenseven.keyboard.engine
 
 import android.content.Context
 import android.content.SharedPreferences
 import android.view.KeyEvent
-import io.github.aimindseye.titankey.R
+import io.github.aimindseye.tenseven.keyboard.R
 
 data class SymKeySpec(
     val keyCode: Int,

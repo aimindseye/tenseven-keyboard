@@ -1,4 +1,4 @@
-package io.github.aimindseye.titankey.ui
+package io.github.aimindseye.tenseven.keyboard.ui
 
 import android.content.Intent
 import android.os.Bundle
@@ -36,7 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.aimindseye.titankey.engine.TitanKeyPrefs
+import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
 
 /**
  * Setup and settings in one wizard: Enable, Choose, Typing, Shortcuts, Privacy and test.

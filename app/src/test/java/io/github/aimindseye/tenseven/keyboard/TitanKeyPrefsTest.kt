@@ -1,6 +1,6 @@
-package io.github.aimindseye.titankey
+package io.github.aimindseye.tenseven.keyboard
 
-import io.github.aimindseye.titankey.engine.TitanKeyPrefs
+import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
