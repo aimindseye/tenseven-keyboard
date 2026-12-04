@@ -33,6 +33,14 @@ class TitanKeyPrefs(context: Context) {
         get() = prefs.getBoolean("auto_capitalize", true)
         set(value) = prefs.edit().putBoolean("auto_capitalize", value).apply()
 
+    /**
+     * Keyboard touch-surface gestures (flick up to pick a word, swipe left to delete a word). Android only delivers
+     * the touch surface to a keyboard that has a window on screen, so turning this on keeps an invisible window up.
+     */
+    var touchpadGestures: Boolean
+        get() = prefs.getBoolean("touchpad_gestures", false)
+        set(value) = prefs.edit().putBoolean("touchpad_gestures", value).apply()
+
     /** Off means TitanKey never remembers anything you type. */
     var learnWords: Boolean
         get() = prefs.getBoolean("learn_words", true)

@@ -2,6 +2,8 @@ package io.github.aimindseye.tenseven.keyboard.ime
 
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
+import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -10,6 +12,8 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
+import android.view.InputDevice
+import android.view.MotionEvent
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -71,6 +75,8 @@ class TitanKeyImeService : InputMethodService(),
     private var pendingLongPressRunnable: Runnable? = null
 
     // SYM: hold it and press a key to type the symbol blind (the sheet never shows); tap it to open the sheet.
+    private val pad = TouchpadGestureRecognizer()
+
     private var symHeld = false
     private var symUsed = false
     private var seenResetToken = 0
@@ -82,24 +88,21 @@ class TitanKeyImeService : InputMethodService(),
     private var lastSubstitutionExpansion: String? = null
 
     private val doubleSpaceWindowMs = 350L
+    private val wordLookback = 64
     private val holdToCapDelayMs = 240L
 
     private val vibrator: Vibrator? by lazy { getSystemService(VibratorManager::class.java)?.defaultVibrator }
 
+    // Titan 2 Alt layer. Matches the device's own key map (TitanKey-A71.kcm) and the printed keycap legends.
     private val titanAltMap = mapOf(
-        KeyEvent.KEYCODE_Q to "0", KeyEvent.KEYCODE_W to "1",
-        KeyEvent.KEYCODE_E to "2", KeyEvent.KEYCODE_R to "3",
-        KeyEvent.KEYCODE_S to "4", KeyEvent.KEYCODE_D to "5",
-        KeyEvent.KEYCODE_F to "6", KeyEvent.KEYCODE_X to "7",
-        KeyEvent.KEYCODE_C to "8", KeyEvent.KEYCODE_V to "9",
-        KeyEvent.KEYCODE_T to "(", KeyEvent.KEYCODE_Y to ")",
-        KeyEvent.KEYCODE_U to "_", KeyEvent.KEYCODE_I to "-",
-        KeyEvent.KEYCODE_O to "+", KeyEvent.KEYCODE_P to "@",
-        KeyEvent.KEYCODE_A to "*", KeyEvent.KEYCODE_G to "/",
-        KeyEvent.KEYCODE_H to ":", KeyEvent.KEYCODE_J to ";",
-        KeyEvent.KEYCODE_K to "'", KeyEvent.KEYCODE_L to "\"",
-        KeyEvent.KEYCODE_Z to "!", KeyEvent.KEYCODE_B to "?",
-        KeyEvent.KEYCODE_N to ",", KeyEvent.KEYCODE_M to "."
+        KeyEvent.KEYCODE_Q to "0", KeyEvent.KEYCODE_W to "1", KeyEvent.KEYCODE_E to "2", KeyEvent.KEYCODE_R to "3",
+        KeyEvent.KEYCODE_T to "(", KeyEvent.KEYCODE_Y to ")", KeyEvent.KEYCODE_U to "-", KeyEvent.KEYCODE_I to "_",
+        KeyEvent.KEYCODE_O to "/", KeyEvent.KEYCODE_P to ":",
+        KeyEvent.KEYCODE_A to "@", KeyEvent.KEYCODE_S to "4", KeyEvent.KEYCODE_D to "5", KeyEvent.KEYCODE_F to "6",
+        KeyEvent.KEYCODE_G to "*", KeyEvent.KEYCODE_H to "#", KeyEvent.KEYCODE_J to "+", KeyEvent.KEYCODE_K to "\"",
+        KeyEvent.KEYCODE_L to "'",
+        KeyEvent.KEYCODE_Z to "!", KeyEvent.KEYCODE_X to "7", KeyEvent.KEYCODE_C to "8", KeyEvent.KEYCODE_V to "9",
+        KeyEvent.KEYCODE_B to ".", KeyEvent.KEYCODE_N to ",", KeyEvent.KEYCODE_M to "?"
     )
 
     private val autoPairs = mapOf("{" to "}", "[" to "]", "(" to ")", "\"" to "\"", "'" to "'", "`" to "`")
@@ -123,10 +126,20 @@ class TitanKeyImeService : InputMethodService(),
     }
 
     override fun onCreateInputView(): View {
-        window?.window?.decorView?.let { decorView ->
-            decorView.setViewTreeLifecycleOwner(this)
-            decorView.setViewTreeViewModelStoreOwner(this)
-            decorView.setViewTreeSavedStateRegistryOwner(this)
+        window?.window?.let { w ->
+            // With nothing to show the keyboard window must not paint anything: that empty strip at the bottom of the
+            // screen is what other keyboards get complaints about. The word bar and SYM sheet draw their own background.
+            w.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            @Suppress("DEPRECATION")
+            w.navigationBarColor = Color.TRANSPARENT
+            w.isNavigationBarContrastEnforced = false
+            w.decorView.let { decorView ->
+                decorView.setViewTreeLifecycleOwner(this)
+                decorView.setViewTreeViewModelStoreOwner(this)
+                decorView.setViewTreeSavedStateRegistryOwner(this)
+                // The Titan keyboard's touch surface reaches the keyboard window as generic-motion events.
+                decorView.setOnGenericMotionListener { _, event -> onPadMotion(event) }
+            }
         }
 
         return ComposeView(this).apply {
@@ -147,9 +160,29 @@ class TitanKeyImeService : InputMethodService(),
         }
     }
 
-    override fun onEvaluateInputViewShown(): Boolean {
-        super.onEvaluateInputViewShown()
-        return true
+    /**
+     * The keyboard window exists only when there is something to show: the SYM sheet, the word bar in a normal text
+     * field, or (if touchpad gestures are on) because Android delivers the touch surface only to a keyboard with a
+     * window. Never in password / private fields, and never with no field focused, so Stealth leaves no bar.
+     */
+    private fun wantsWindow(): Boolean =
+        hudState.symSheetOpen ||
+            (
+                policy !== FieldPolicy.Inert && !policy.stealth &&
+                    (prefs.touchpadGestures || (policy.predict && prefs.showPredictionBar))
+                )
+
+    @Suppress("MissingSuperCall")
+    override fun onEvaluateInputViewShown(): Boolean = wantsWindow()
+
+    private var windowWasWanted = false
+
+    /** Re-evaluate whether the window should exist, and hide it when it no longer should. */
+    private fun applyWindowState() {
+        val want = wantsWindow()
+        updateInputViewShown()
+        if (windowWasWanted && !want) requestHideSelf(0)
+        windowWasWanted = want
     }
 
     override fun onComputeInsets(outInsets: Insets) {
@@ -179,6 +212,7 @@ class TitanKeyImeService : InputMethodService(),
         } else {
             FieldPolicy.from(attribute.inputType, attribute.imeOptions, attribute.privateImeOptions)
         }
+        applyWindowState()
         syncHudState()
     }
 
@@ -186,6 +220,10 @@ class TitanKeyImeService : InputMethodService(),
         super.onStartInputView(info, restarting)
         ensureComposeResumed()
         openSetupOnce()
+        if (prefs.touchpadGestures && wantsWindow()) {
+            @Suppress("DEPRECATION")
+            showWindow(true)
+        }
     }
 
     /**
@@ -213,6 +251,8 @@ class TitanKeyImeService : InputMethodService(),
         super.onFinishInput()
         predictor.persist()
         policy = FieldPolicy.Inert
+        pad.onCancel()
+        applyWindowState()
         cancelPendingHold()
         clearWordTracking()
         mods.resetAll()
@@ -244,6 +284,7 @@ class TitanKeyImeService : InputMethodService(),
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         if (isTouchPadNoise(keyCode, event)) return true
+        pad.onKey(SystemClock.uptimeMillis())
 
         // No usable editor (TYPE_NULL, no connection): never swallow keys, the app handles them itself.
         val ic = currentInputConnection ?: return super.onKeyDown(keyCode, event)
@@ -667,6 +708,7 @@ class TitanKeyImeService : InputMethodService(),
             emojiQuery = ""
         )
         syncHudState()
+        applyWindowState()
     }
 
     private fun toggleEmojiTab() {
@@ -768,6 +810,78 @@ class TitanKeyImeService : InputMethodService(),
         pendingLongPressRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingLongPressRunnable = null
         heldLetterKeyCode = KeyEvent.KEYCODE_UNKNOWN
+    }
+
+    /**
+     * Touch-surface samples. Returns true (consumes the stream) only while a gesture could pick a suggestion, so
+     * normal scrolling and pointer behaviour are untouched the rest of the time.
+     */
+    private fun onPadMotion(event: MotionEvent): Boolean {
+        if (event.source != InputDevice.SOURCE_TOUCHPAD) return false
+        TouchpadProbe.record(event)
+        if (!prefs.touchpadGestures || policy === FieldPolicy.Inert || policy.stealth) return false
+
+        val range = event.device
+        val rx = range?.getMotionRange(MotionEvent.AXIS_X, InputDevice.SOURCE_TOUCHPAD)
+        val ry = range?.getMotionRange(MotionEvent.AXIS_Y, InputDevice.SOURCE_TOUCHPAD)
+        val view = window?.window?.decorView
+        val minX = rx?.min ?: 0f
+        val spanX = (rx?.range ?: (view?.width ?: 0).toFloat()).takeIf { it > 0f } ?: return false
+        val minY = ry?.min ?: 0f
+        val spanY = (ry?.range ?: (view?.height ?: 0).toFloat()).takeIf { it > 0f } ?: return false
+        val nx = ((event.x - minX) / spanX).coerceIn(0f, 1f)
+        val ny = ((event.y - minY) / spanY).coerceIn(0f, 1f)
+
+        val gesture = when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                pad.onDown(nx, ny, event.eventTime)
+                null
+            }
+            MotionEvent.ACTION_MOVE -> {
+                pad.onMove(nx, ny)
+                null
+            }
+            MotionEvent.ACTION_UP -> pad.onUp(nx, ny, event.eventTime)
+            MotionEvent.ACTION_CANCEL -> {
+                pad.onCancel()
+                null
+            }
+            else -> null
+        }
+        when (gesture) {
+            is PadGesture.FlickUp -> flickPick(gesture.zone)
+            PadGesture.SwipeLeft -> deleteWordBeforeCursor()
+            null -> Unit
+        }
+        return gesture != null || (pad.inGesture && hudState.suggestions.any { it.isNotEmpty() })
+    }
+
+    private fun flickPick(zone: PadZone) {
+        val s = hudState.suggestions
+        val slot = when (zone) {
+            PadZone.LEFT -> 0
+            PadZone.CENTER -> 1
+            PadZone.RIGHT -> 2
+        }
+        val chosen = s.getOrNull(slot)?.takeIf { it.isNotEmpty() }
+            ?: s.getOrNull(1)?.takeIf { it.isNotEmpty() }
+            ?: s.firstOrNull { it.isNotEmpty() }
+            ?: return
+        applySuggestion(chosen)
+        tickHaptic(45L)
+    }
+
+    private fun deleteWordBeforeCursor() {
+        val ic = currentInputConnection ?: return
+        cancelPendingHold()
+        val before = ic.getTextBeforeCursor(wordLookback, 0)?.toString() ?: return
+        val len = WordEdit.lengthOfWordBeforeCursor(before)
+        if (len <= 0) return
+        ic.deleteSurroundingText(len, 0)
+        clearWordTracking()
+        lastCommittedChar = null
+        syncHudState()
+        tickHaptic(50L)
     }
 
     private fun tickHaptic(durationMs: Long = 50L) {
