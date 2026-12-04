@@ -19,16 +19,34 @@ Unit tests and the debug build pass (`./gradlew :app:testDebugUnitTest :app:asse
 device.** Before calling it done, check on a Titan 2: Gmail and Yahoo Mail compose (To, Subject, body), a password
 field, Chrome incognito, Termux, and the SYM / SYM+key / emoji flows.
 
-## Not in this version
+## Terminal apps
 
-The capacitive touchpad gestures (flick to pick a word, swipe to delete) were dropped. The adb-started daemon the
-prototype used could not talk to the keyboard under Android's SELinux rules. See the project thread for the options.
-A later "Scroll Assistant" (accessibility service) is a separate feature.
+A terminal app can ask for terminal behaviour by setting `EditorInfo.privateImeOptions` to a string containing
+`io.github.aimindseye.tenseven.keyboard.terminal=1`. TitanKey then types keys exactly as pressed (no word bar, learning,
+shortcuts, capitals or full stops), passes Ctrl, Esc and Tab through, can auto-close brackets and quotes, and keeps no
+keyboard window on screen. Without that option a terminal that reports a "visible password" input type is treated as a
+password field. The SYM sheet still opens.
+
+## Touchpad gestures (experimental, off by default)
+
+The Titan keyboard's touch surface is a separate input device. Android delivers it to a keyboard that has a window on
+screen, as `SOURCE_TOUCHPAD` generic-motion events, so no root, adb or accessibility service is needed. With
+**Settings, Typing, Touchpad gestures** on:
+
+- quick swipe up picks the word suggestion above that third of the surface (left, centre or right)
+- quick swipe left deletes the previous word
+- touches right after a key press are ignored (thumbs graze the surface while typing)
+
+Turning it on keeps an invisible keyboard window on screen. Without it, the keyboard window exists only for the SYM
+sheet and the word bar, and not at all in password or private fields. The last step of the wizard shows the last
+touch sample the phone delivers, so you can see whether the surface reaches the app.
 
 ## Known to verify
 
-- Alt layer: the prototype maps Alt+U to `_` and Alt+I to `-`; the Sable keyboard's owner-confirmed legends say the
-  opposite. Check against the printed keys.
+- Alt layer now follows the device's own key map (`TitanKey-A71.kcm`) and the printed legends (Alt+U `-`, Alt+I `_`,
+  Alt+A `@`, Alt+G `*`, Alt+H `#`, Alt+J `+`, Alt+O `/`, Alt+P `:`, Alt+B `.`, Alt+M `?`). Check a few against the keys.
+- Whether the bottom bar is gone in stealth, and whether the touch surface reaches the keyboard window on the Titan 2,
+  are unconfirmed until run on a device.
 - `minSdk` is 34. A stock Titan 2 may run an older Android; lower it if so.
 
 ## Release (GitHub install, signed)

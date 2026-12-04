@@ -3,6 +3,7 @@ package io.github.aimindseye.tenseven.keyboard.ui
 import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
+import android.view.MotionEvent
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
+import io.github.aimindseye.tenseven.keyboard.ime.TouchpadProbe
 
 /**
  * Setup and settings in one wizard: Enable, Choose, Typing, Shortcuts, Privacy and test.
@@ -45,6 +47,26 @@ import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
  */
 class SettingsActivity : ComponentActivity() {
     private val resume = mutableIntStateOf(0)
+    private val padSample = mutableStateOf("")
+
+    // The touch surface of the keyboard reaches an app window as ordinary pointer events; show the last one so the
+    // user can see whether this phone delivers it.
+    override fun dispatchTouchEvent(ev: MotionEvent): Boolean {
+        capturePad(ev)
+        return super.dispatchTouchEvent(ev)
+    }
+
+    override fun dispatchGenericMotionEvent(ev: MotionEvent): Boolean {
+        capturePad(ev)
+        return super.dispatchGenericMotionEvent(ev)
+    }
+
+    private fun capturePad(ev: MotionEvent) {
+        val name = ev.device?.name.orEmpty()
+        if (TouchpadProbe.isTouchSurface(ev.source) || name.contains("touchpad", ignoreCase = true)) {
+            padSample.value = TouchpadProbe.describe(name, ev.source, ev.actionMasked, ev.x, ev.y)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -60,6 +82,7 @@ class SettingsActivity : ComponentActivity() {
                     SetupScreen(
                         prefs = prefs,
                         status = status,
+                        padSample = padSample.value,
                         onOpenImeSettings = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
                         onShowPicker = { imm()?.showInputMethodPicker() },
                         onFinish = {
@@ -90,6 +113,7 @@ class SettingsActivity : ComponentActivity() {
 private fun SetupScreen(
     prefs: TitanKeyPrefs,
     status: ImeStatus,
+    padSample: String,
     onOpenImeSettings: () -> Unit,
     onShowPicker: () -> Unit,
     onFinish: () -> Unit
@@ -125,7 +149,7 @@ private fun SetupScreen(
                 SetupStep.Choose -> ChooseStep(status, onShowPicker)
                 SetupStep.Typing -> TypingStep(prefs)
                 SetupStep.Shortcuts -> ShortcutsStep(prefs)
-                SetupStep.PrivacyTest -> PrivacyTestStep(prefs)
+                SetupStep.PrivacyTest -> PrivacyTestStep(prefs, padSample)
             }
         }
         HorizontalDivider()
@@ -210,6 +234,12 @@ private fun TypingStep(prefs: TitanKeyPrefs) {
     SwitchRow("Double space makes a full stop", "Two quick spaces become a full stop and a space.", prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
     SwitchRow("Hold a letter for a capital", "Holding a letter key swaps it between lower and upper case.", prefs.holdToCapitalize) { prefs.holdToCapitalize = it }
     SwitchRow("Close brackets and quotes", "Typing ( [ { or a quote adds the closing one.", prefs.autoPairBrackets) { prefs.autoPairBrackets = it }
+    SwitchRow(
+        "Touchpad gestures (experimental)",
+        "Flick up on the keyboard to pick a word, swipe left to delete a word. Android only sends the touch surface " +
+            "to a keyboard that has a window, so this keeps an invisible one on screen. Takes effect in the next text field.",
+        prefs.touchpadGestures
+    ) { prefs.touchpadGestures = it }
 }
 
 @Composable
@@ -257,7 +287,7 @@ private fun ShortcutsStep(prefs: TitanKeyPrefs) {
 }
 
 @Composable
-private fun PrivacyTestStep(prefs: TitanKeyPrefs) {
+private fun PrivacyTestStep(prefs: TitanKeyPrefs, padSample: String) {
     var cleared by remember { mutableStateOf(false) }
     var test by remember { mutableStateOf("") }
 
@@ -273,6 +303,12 @@ private fun PrivacyTestStep(prefs: TitanKeyPrefs) {
     }) { Text(if (cleared) "Learned words cleared" else "Forget learned words") }
     HorizontalDivider()
     Text("Try it here", style = MaterialTheme.typography.titleMedium)
+    Text("Touchpad", style = MaterialTheme.typography.titleMedium)
+    Text(
+        if (padSample.isEmpty()) "Swipe on the keyboard: nothing seen yet." else "Last touch: $padSample",
+        style = MaterialTheme.typography.bodySmall,
+        fontFamily = FontFamily.Monospace
+    )
     OutlinedTextField(
         value = test,
         onValueChange = { test = it },

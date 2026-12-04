@@ -19,7 +19,9 @@ data class FieldPolicy(
     val doubleSpacePeriod: Boolean,
     val autoPair: Boolean,
     val autoCapitalize: Boolean,
-    val capsMode: Int
+    val capsMode: Int,
+    /** The app declared itself a terminal (see [TERMINAL_OPTION]). */
+    val terminal: Boolean = false
 ) {
     companion object {
         /** Used while no field is focused: never act on anything. */
@@ -28,12 +30,31 @@ data class FieldPolicy(
             doubleSpacePeriod = false, autoPair = false, autoCapitalize = false, capsMode = 0
         )
 
+        /**
+         * What a terminal app puts in `EditorInfo.privateImeOptions` (for example
+         * `io.github.aimindseye.tenseven.keyboard.terminal=1`) to get terminal behaviour.
+         */
+        const val TERMINAL_OPTION = "io.github.aimindseye.tenseven.keyboard.terminal"
+
+        /**
+         * Terminal mode: keys are typed as pressed (no word bar, learning, shortcuts, capitals or full stops),
+         * Ctrl/Esc/Tab pass through, brackets and quotes may auto-close, and no keyboard window is kept on screen.
+         */
+        val Terminal = FieldPolicy(
+            stealth = true, predict = false, learn = false, substitute = false,
+            doubleSpacePeriod = false, autoPair = true, autoCapitalize = false, capsMode = 0, terminal = true
+        )
+
         fun from(inputType: Int, imeOptions: Int, privateImeOptions: String? = null): FieldPolicy {
             val cls = inputType and InputType.TYPE_MASK_CLASS
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             val flags = inputType and InputType.TYPE_MASK_FLAGS
 
             if (inputType == InputType.TYPE_NULL) return Inert
+
+            // A terminal app says so itself. Terminals often report a "visible password" input type to stop
+            // suggestions, which would otherwise be read as a password field.
+            if (privateImeOptions?.contains(TERMINAL_OPTION) == true) return Terminal
 
             val password = isPassword(cls, variation)
             val verbatim = cls == InputType.TYPE_CLASS_TEXT && variation in VERBATIM_VARIATIONS
