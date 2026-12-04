@@ -68,6 +68,6 @@ jobs:
           --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks --console=plain
           -Pkotlin.compiler.execution.strategy=in-process
       - name: Perform CodeQL analysis
-        uses: github/codeql-action/analyze@0d579ffd059c29b07949a3cce3983f0780820c98 # v4
+        uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4
         with:
           category: /language:java-kotlin
