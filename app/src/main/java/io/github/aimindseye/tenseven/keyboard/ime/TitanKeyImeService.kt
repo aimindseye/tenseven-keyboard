@@ -183,6 +183,19 @@ class TitanKeyImeService : InputMethodService(),
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         ensureComposeResumed()
+        openSetupOnce()
+    }
+
+    /**
+     * The first time the keyboard is used (right after the user selects it) open the setup wizard, like the
+     * launcher does when it becomes the home app. Once only: if the user leaves the wizard, it is not forced again.
+     * Android may refuse a background activity start; then nothing happens and the app icon still opens it.
+     */
+    private fun openSetupOnce() {
+        if (prefs.setupDone || prefs.setupPrompted) return
+        prefs.setupPrompted = true
+        val intent = Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {

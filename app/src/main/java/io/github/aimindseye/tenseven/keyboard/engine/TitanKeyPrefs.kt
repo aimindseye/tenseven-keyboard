@@ -43,6 +43,11 @@ class TitanKeyPrefs(context: Context) {
         get() = prefs.getInt("learned_reset_token", 0)
         set(value) = prefs.edit().putInt("learned_reset_token", value).apply()
 
+    /** True once the keyboard has opened the setup wizard by itself, so it does that only once. */
+    var setupPrompted: Boolean
+        get() = prefs.getBoolean("setup_prompted", false)
+        set(value) = prefs.edit().putBoolean("setup_prompted", value).apply()
+
     var setupDone: Boolean
         get() = prefs.getBoolean("setup_done", false)
         set(value) = prefs.edit().putBoolean("setup_done", value).apply()
