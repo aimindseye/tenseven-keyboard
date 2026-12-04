@@ -82,6 +82,7 @@ class TitanKeyImeService :
     private var symHeld = false
     private var symUsed = false
     private var seenResetToken = 0
+    private var loadedLanguages: Set<String> = emptySet()
 
     private val currentWordBuffer = StringBuilder()
 
@@ -234,6 +235,7 @@ class TitanKeyImeService :
             seenResetToken = prefs.learnedResetToken
             predictor.clearLearned()
         }
+        loadWordList()
         inputTypeRaw = attribute?.inputType ?: 0
         policy =
             if (attribute == null) {
@@ -845,17 +847,28 @@ class TitanKeyImeService :
         predictor.learnWord(word, previous)
     }
 
-    /** Parses the bundled word list on the I/O thread, then installs it on the main thread. */
+    /**
+     * Parses the word lists of the chosen languages on the I/O thread, then installs them on the main thread. Runs
+     * again when the choice changes in Settings.
+     */
     private fun loadWordList() {
+        val wanted = prefs.languages
+        if (wanted == loadedLanguages) return
+        loadedLanguages = wanted
         val res = resources
+        val ids = wanted.mapNotNull { WORD_LISTS[it] }
         ioExecutor.execute {
             val lexicon =
                 runCatching {
-                    res.openRawResource(R.raw.words_en).bufferedReader().useLines { lines ->
+                    val readers = ids.map { res.openRawResource(it).bufferedReader() }
+                    try {
+                        val lines = readers.asSequence().flatMap { it.lineSequence() }
                         Lexicon.parse(lines, extra = PredictionEngine.CORE_WORDS)
+                    } finally {
+                        readers.forEach { it.close() }
                     }
                 }.getOrNull() ?: return@execute
-            mainHandler.post { predictor.setBase(lexicon) }
+            mainHandler.post { if (loadedLanguages == wanted) predictor.setBase(lexicon) }
         }
     }
 
@@ -1122,6 +1135,10 @@ class TitanKeyImeService :
 
 /** How much text before the cursor is read to find the previous word. */
 private const val CONTEXT_CHARS = 64
+
+/** The bundled word list for each language code in `TitanKeyPrefs.LANGUAGES`. */
+private val WORD_LISTS =
+    mapOf("en" to R.raw.words_en, "es" to R.raw.words_es, "fr" to R.raw.words_fr, "de" to R.raw.words_de)
 
 /** Slots in the word bar. */
 private const val BAR_SLOTS = 3

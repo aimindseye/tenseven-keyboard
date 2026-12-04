@@ -164,6 +164,33 @@ class PredictionEngineTest {
         assertTrue((System.nanoTime() - start) / 200 < 20_000_000)
     }
 
+    @Test
+    fun keysIgnoreAccents() {
+        assertEquals("senor", Lexicon.keyOf("Señor"))
+        assertEquals("strasse", Lexicon.keyOf("Straße"))
+        assertEquals("coeur", Lexicon.keyOf("cœur"))
+        assertEquals("ecole", Lexicon.keyOf("école"))
+        assertEquals("aujourdhui", Lexicon.keyOf("aujourd'hui"))
+    }
+
+    @Test
+    fun otherLanguagesAreFoundWithoutTypingAccents() {
+        val lines =
+            listOf("en", "es", "fr", "de")
+                .asSequence()
+                .flatMap { File("src/main/res/raw/words_$it.tsv").readLines() }
+        val e = PredictionEngine()
+        e.setBase(Lexicon.parse(lines, PredictionEngine.CORE_WORDS))
+        assertTrue(e.predict("senor").contains("señor"))
+        assertTrue(e.predict("fur").contains("für"))
+        assertTrue(e.predict("ecole").contains("école"))
+        assertTrue(e.predict("haus").contains("Haus"))
+        assertTrue(e.predict("Senor").contains("Señor"))
+        // English stays on top for English words.
+        assertEquals("the", e.predict("the")[1])
+        assertEquals("don't", e.predict("dont")[1])
+    }
+
     private fun toLetters(n: Int): String {
         var x = n
         val sb = StringBuilder()

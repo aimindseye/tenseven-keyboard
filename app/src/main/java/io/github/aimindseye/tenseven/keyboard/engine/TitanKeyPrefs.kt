@@ -52,6 +52,14 @@ class TitanKeyPrefs(
         get() = prefs.getBoolean("emoji_shortcodes", true)
         set(value) = prefs.edit().putBoolean("emoji_shortcodes", value).apply()
 
+    /**
+     * Word lists the word bar suggests from, as language codes from [LANGUAGES]. Never empty: English when nothing
+     * valid is stored.
+     */
+    var languages: Set<String>
+        get() = cleanLanguages(prefs.getStringSet(KEY_LANGUAGES, null))
+        set(value) = prefs.edit().putStringSet(KEY_LANGUAGES, cleanLanguages(value)).apply()
+
     /** Off means TitanKey never remembers anything you type. */
     var learnWords: Boolean
         get() = prefs.getBoolean("learn_words", true)
@@ -100,6 +108,16 @@ class TitanKeyPrefs(
     }
 
     companion object {
+        const val KEY_LANGUAGES = "languages"
+
+        /** Bundled word lists (`res/raw/words_<code>.tsv`), in the order the wizard lists them. */
+        val LANGUAGES: Map<String, String> =
+            linkedMapOf("en" to "English", "es" to "Español", "fr" to "Français", "de" to "Deutsch")
+
+        /** Known codes from [codes], in [LANGUAGES] order; English if none are left. */
+        fun cleanLanguages(codes: Set<String>?): Set<String> =
+            LANGUAGES.keys.filterTo(LinkedHashSet()) { codes?.contains(it) == true }.ifEmpty { setOf("en") }
+
         private const val KEY_SUBS_JSON = "substitutions_json"
         const val MAX_TRIGGER = 16
         const val MAX_EXPANSION = 200

@@ -1,11 +1,13 @@
 package io.github.aimindseye.tenseven.keyboard.engine
 
+import java.text.Normalizer
+
 /**
  * An immutable word list, sorted by [key] so a typed prefix is a binary-searched range.
  *
- * Each entry has a lookup key (lower case, apostrophes and hyphens removed) and the form to type, so "dont"
- * finds "don't", "im" finds "I'm" and "i" finds "I". Several forms can share a key ("well" and "we'll"); they are
- * ordered by frequency within it.
+ * Each entry has a lookup key (lower case, apostrophes, hyphens and accents removed) and the form to type, so
+ * "dont" finds "don't", "im" finds "I'm", "i" finds "I" and "senor" finds "señor". Several forms can share a key
+ * ("well" and "we'll"); they are ordered by frequency within it.
  */
 class Lexicon private constructor(
     internal val keys: Array<String>,
@@ -21,14 +23,28 @@ class Lexicon private constructor(
 
         val EMPTY = Lexicon(emptyArray(), emptyArray(), IntArray(0))
 
-        /** The lookup key for [word]: lower case, without apostrophes or hyphens. */
+        /** The lookup key for [word]: lower case, without apostrophes, hyphens or accents ("Señor" is "senor"). */
         fun keyOf(word: String): String {
             val sb = StringBuilder(word.length)
             for (ch in word) {
-                if (ch != '\'' && ch != '’' && ch != '-') sb.append(ch.lowercaseChar())
+                when {
+                    ch == '\'' || ch == '’' || ch == '-' -> Unit
+                    ch.code < ASCII_END -> sb.append(ch.lowercaseChar())
+                    else -> sb.append(fold(ch.lowercaseChar()))
+                }
             }
             return sb.toString()
         }
+
+        /** [ch] without its accent: "é" is "e", "ß" is "ss". Letters with no plain form are kept. */
+        private fun fold(ch: Char): String =
+            LIGATURES[ch] ?: Normalizer
+                .normalize(ch.toString(), Normalizer.Form.NFD)
+                .filterNot { Character.getType(it) == Character.NON_SPACING_MARK.toInt() }
+                .ifEmpty { ch.toString() }
+
+        private const val ASCII_END = 0x80
+        private val LIGATURES = mapOf('ß' to "ss", 'œ' to "oe", 'æ' to "ae", 'ø' to "o", 'ł' to "l", 'đ' to "d")
 
         /** A lexicon from (form, frequency) pairs, frequency already scaled. Repeats of a form are dropped. */
         fun of(entries: Iterable<Pair<String, Int>>): Lexicon {
