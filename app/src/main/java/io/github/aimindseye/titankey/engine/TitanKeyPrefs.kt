@@ -1,0 +1,119 @@
+package io.github.aimindseye.titankey.engine
+
+import android.content.Context
+import android.content.SharedPreferences
+import org.json.JSONObject
+
+class TitanKeyPrefs(context: Context) {
+
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences("titankey_prefs", Context.MODE_PRIVATE)
+
+    // Parsed once and refreshed whenever the list is saved, not re-parsed on every Space press.
+    @Volatile
+    private var substitutionCache: Map<String, String>? = null
+
+    var showPredictionBar: Boolean
+        get() = prefs.getBoolean("show_prediction_bar", true)
+        set(value) = prefs.edit().putBoolean("show_prediction_bar", value).apply()
+
+    var doubleSpacePeriod: Boolean
+        get() = prefs.getBoolean("double_space_period", true)
+        set(value) = prefs.edit().putBoolean("double_space_period", value).apply()
+
+    var holdToCapitalize: Boolean
+        get() = prefs.getBoolean("hold_to_capitalize", true)
+        set(value) = prefs.edit().putBoolean("hold_to_capitalize", value).apply()
+
+    var autoPairBrackets: Boolean
+        get() = prefs.getBoolean("auto_pair_brackets", false)
+        set(value) = prefs.edit().putBoolean("auto_pair_brackets", value).apply()
+
+    var autoCapitalize: Boolean
+        get() = prefs.getBoolean("auto_capitalize", true)
+        set(value) = prefs.edit().putBoolean("auto_capitalize", value).apply()
+
+    /** Off means TitanKey never remembers anything you type. */
+    var learnWords: Boolean
+        get() = prefs.getBoolean("learn_words", true)
+        set(value) = prefs.edit().putBoolean("learn_words", value).apply()
+
+    /** Bumped by Settings "Forget learned words"; the keyboard service clears its word list when it sees a new value. */
+    var learnedResetToken: Int
+        get() = prefs.getInt("learned_reset_token", 0)
+        set(value) = prefs.edit().putInt("learned_reset_token", value).apply()
+
+    var setupDone: Boolean
+        get() = prefs.getBoolean("setup_done", false)
+        set(value) = prefs.edit().putBoolean("setup_done", value).apply()
+
+    fun getSubstitutions(): Map<String, String> {
+        substitutionCache?.let { return it }
+        val parsed = parseSubstitutions(prefs.getString(KEY_SUBS_JSON, null)) ?: DEFAULT_SUBSTITUTIONS
+        substitutionCache = parsed
+        return parsed
+    }
+
+    fun saveSubstitutions(map: Map<String, String>) {
+        val clean = sanitize(map)
+        prefs.edit().putString(KEY_SUBS_JSON, serializeSubstitutions(clean)).apply()
+        substitutionCache = clean
+    }
+
+    fun putSubstitution(trigger: String, expansion: String) {
+        val updated = getSubstitutions().toMutableMap()
+        updated[trigger] = expansion
+        saveSubstitutions(updated)
+    }
+
+    fun removeSubstitution(trigger: String) {
+        val updated = getSubstitutions().toMutableMap()
+        updated.remove(trigger.trim().lowercase())
+        saveSubstitutions(updated)
+    }
+
+    companion object {
+        private const val KEY_SUBS_JSON = "substitutions_json"
+        const val MAX_TRIGGER = 16
+        const val MAX_EXPANSION = 200
+        const val MAX_SUBSTITUTIONS = 100
+
+        val DEFAULT_SUBSTITUTIONS = mapOf(
+            "br" to "{}",
+            "sq" to "[]",
+            "ar" to "->",
+            "far" to "=>",
+            "td" to "TODO: ",
+            "omw" to "On my way!"
+        )
+
+        /** Triggers are lowercase letters/digits only; expansions are length capped. Bad entries are dropped. */
+        fun sanitize(map: Map<String, String>): Map<String, String> {
+            val out = LinkedHashMap<String, String>()
+            for ((k, v) in map) {
+                val trigger = k.trim().lowercase()
+                if (trigger.isEmpty() || trigger.length > MAX_TRIGGER || !trigger.all { it.isLetterOrDigit() }) continue
+                if (v.isEmpty()) continue
+                out[trigger] = v.take(MAX_EXPANSION)
+                if (out.size >= MAX_SUBSTITUTIONS) break
+            }
+            return out
+        }
+
+        fun serializeSubstitutions(map: Map<String, String>): String {
+            val o = JSONObject()
+            map.forEach { (k, v) -> o.put(k, v) }
+            return o.toString()
+        }
+
+        fun parseSubstitutions(raw: String?): Map<String, String>? {
+            if (raw == null) return null
+            return runCatching {
+                val o = JSONObject(raw)
+                val m = LinkedHashMap<String, String>()
+                o.keys().forEach { k -> m[k] = o.getString(k) }
+                sanitize(m)
+            }.getOrNull()
+        }
+    }
+}

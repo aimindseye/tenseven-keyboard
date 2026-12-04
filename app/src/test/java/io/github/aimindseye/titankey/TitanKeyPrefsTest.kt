@@ -1,0 +1,31 @@
+package io.github.aimindseye.titankey
+
+import io.github.aimindseye.titankey.engine.TitanKeyPrefs
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Test
+
+class TitanKeyPrefsTest {
+    @Test
+    fun substitutionsRoundTripEvenWithNewlinesAndEquals() {
+        val original = mapOf("sig" to "Line one\nLine two = ok", "omw" to "On my way!")
+        val parsed = TitanKeyPrefs.parseSubstitutions(TitanKeyPrefs.serializeSubstitutions(original))
+        assertEquals(original, parsed)
+    }
+
+    @Test
+    fun badTriggersAndHugeExpansionsAreDropped() {
+        val clean = TitanKeyPrefs.sanitize(
+            mapOf("ok" to "x", "has space" to "y", "" to "z", "toolongtriggerword12345" to "w", "e" to "")
+        )
+        assertEquals(setOf("ok"), clean.keys)
+        val big = TitanKeyPrefs.sanitize(mapOf("a" to "x".repeat(TitanKeyPrefs.MAX_EXPANSION + 50)))
+        assertEquals(TitanKeyPrefs.MAX_EXPANSION, big.getValue("a").length)
+    }
+
+    @Test
+    fun corruptStoredDataFallsBackInsteadOfCrashing() {
+        assertNull(TitanKeyPrefs.parseSubstitutions("not json"))
+        assertNull(TitanKeyPrefs.parseSubstitutions(null))
+    }
+}

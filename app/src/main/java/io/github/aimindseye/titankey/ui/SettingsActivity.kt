@@ -1,0 +1,273 @@
+package io.github.aimindseye.titankey.ui
+
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import android.view.inputmethod.InputMethodManager
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.aimindseye.titankey.engine.TitanKeyPrefs
+
+/**
+ * Setup and settings in one wizard: Enable, Choose, Typing, Shortcuts, Privacy and test.
+ * Back and Next move between steps; nothing is changed without the user pressing something.
+ */
+class SettingsActivity : ComponentActivity() {
+    private val resume = mutableIntStateOf(0)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val prefs = TitanKeyPrefs(this)
+
+        setContent {
+            MaterialTheme(colorScheme = darkColorScheme()) {
+                Surface(modifier = Modifier.fillMaxSize()) {
+                    // Reading the counter re-reads the system status every time the user comes back from a system page.
+                    val status = remember(resume.intValue) { readStatus() }
+                    SetupScreen(
+                        prefs = prefs,
+                        status = status,
+                        onOpenImeSettings = { startActivity(Intent(Settings.ACTION_INPUT_METHOD_SETTINGS)) },
+                        onShowPicker = { imm()?.showInputMethodPicker() },
+                        onFinish = {
+                            prefs.setupDone = true
+                            finish()
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resume.intValue++
+    }
+
+    private fun imm(): InputMethodManager? = getSystemService(InputMethodManager::class.java)
+
+    private fun readStatus(): ImeStatus {
+        val enabled = imm()?.enabledInputMethodList?.any { it.packageName == packageName } == true
+        val current = Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD).orEmpty()
+        return ImeStatus(enabled = enabled, selected = current.startsWith("$packageName/"))
+    }
+}
+
+@Composable
+private fun SetupScreen(
+    prefs: TitanKeyPrefs,
+    status: ImeStatus,
+    onOpenImeSettings: () -> Unit,
+    onShowPicker: () -> Unit,
+    onFinish: () -> Unit
+) {
+    var step by remember { mutableStateOf(SetupWizard.startStep(status)) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .safeDrawingPadding()
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text(
+            "TenSeven Keyboard  ·  Step ${SetupWizard.position(step)} of ${SetupWizard.steps.size}",
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            when (step) {
+                SetupStep.Enable -> EnableStep(status, onOpenImeSettings)
+                SetupStep.Choose -> ChooseStep(status, onShowPicker)
+                SetupStep.Typing -> TypingStep(prefs)
+                SetupStep.Shortcuts -> ShortcutsStep(prefs)
+                SetupStep.PrivacyTest -> PrivacyTestStep(prefs)
+            }
+        }
+        HorizontalDivider()
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val back = SetupWizard.back(step)
+            if (back != null) OutlinedButton(onClick = { step = back }) { Text("Back") } else Row {}
+            val next = SetupWizard.next(step)
+            if (next != null) {
+                Button(onClick = { step = next }, enabled = SetupWizard.canAdvance(step, status)) { Text("Next") }
+            } else {
+                Button(onClick = onFinish) { Text("Done") }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StepTitle(title: String, body: String) {
+    Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+    Text(body, style = MaterialTheme.typography.bodyMedium)
+}
+
+@Composable
+private fun StatusLine(step: SetupStep, status: ImeStatus) {
+    val hint = SetupWizard.missingHint(step, status)
+    Text(
+        hint ?: "Done.",
+        color = if (hint == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
+        style = MaterialTheme.typography.labelLarge
+    )
+}
+
+@Composable
+private fun EnableStep(status: ImeStatus, onOpenImeSettings: () -> Unit) {
+    StepTitle(
+        "Switch it on",
+        "Android needs you to turn the keyboard on once. Open keyboard settings and switch on TenSeven Keyboard."
+    )
+    Button(onClick = onOpenImeSettings) { Text("Open keyboard settings") }
+    StatusLine(SetupStep.Enable, status)
+}
+
+@Composable
+private fun ChooseStep(status: ImeStatus, onShowPicker: () -> Unit) {
+    StepTitle(
+        "Make it your keyboard",
+        "Pick TenSeven Keyboard in the list that opens. Your physical keys type directly: nothing is drawn on " +
+            "screen except the word bar. Press SYM for symbols, then Space for emoji."
+    )
+    Button(onClick = onShowPicker) { Text("Choose keyboard") }
+    StatusLine(SetupStep.Choose, status)
+}
+
+@Composable
+private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    var value by remember { mutableStateOf(checked) }
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(detail, style = MaterialTheme.typography.bodySmall)
+        }
+        Switch(checked = value, onCheckedChange = {
+            value = it
+            onChange(it)
+        })
+    }
+}
+
+@Composable
+private fun TypingStep(prefs: TitanKeyPrefs) {
+    StepTitle("How you type", "Each of these only applies in normal text fields. Email addresses, web addresses and passwords are always typed exactly as you press the keys.")
+    SwitchRow("Word bar", "Three word suggestions above the keys. Hidden in password and private fields.", prefs.showPredictionBar) { prefs.showPredictionBar = it }
+    SwitchRow("Capitalise sentences", "Start a sentence with a capital letter when the app asks for it.", prefs.autoCapitalize) { prefs.autoCapitalize = it }
+    SwitchRow("Double space makes a full stop", "Two quick spaces become a full stop and a space.", prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
+    SwitchRow("Hold a letter for a capital", "Holding a letter key swaps it between lower and upper case.", prefs.holdToCapitalize) { prefs.holdToCapitalize = it }
+    SwitchRow("Close brackets and quotes", "Typing ( [ { or a quote adds the closing one.", prefs.autoPairBrackets) { prefs.autoPairBrackets = it }
+}
+
+@Composable
+private fun ShortcutsStep(prefs: TitanKeyPrefs) {
+    var substitutions by remember { mutableStateOf(prefs.getSubstitutions()) }
+    var trigger by remember { mutableStateOf("") }
+    var expansion by remember { mutableStateOf("") }
+
+    StepTitle("Word shortcuts", "Type the short word and press Space to expand it. Press Backspace right after to undo.")
+    substitutions.forEach { (t, e) ->
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("$t  →  $e", fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
+            TextButton(onClick = {
+                prefs.removeSubstitution(t)
+                substitutions = prefs.getSubstitutions()
+            }) { Text("Remove") }
+        }
+    }
+    OutlinedTextField(
+        value = trigger,
+        onValueChange = { trigger = it.take(TitanKeyPrefs.MAX_TRIGGER) },
+        label = { Text("Short word") },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth()
+    )
+    OutlinedTextField(
+        value = expansion,
+        onValueChange = { expansion = it.take(TitanKeyPrefs.MAX_EXPANSION) },
+        label = { Text("Expands to") },
+        modifier = Modifier.fillMaxWidth()
+    )
+    Button(
+        enabled = trigger.isNotBlank() && expansion.isNotEmpty(),
+        onClick = {
+            prefs.putSubstitution(trigger, expansion)
+            substitutions = prefs.getSubstitutions()
+            trigger = ""
+            expansion = ""
+        }
+    ) { Text("Add shortcut") }
+}
+
+@Composable
+private fun PrivacyTestStep(prefs: TitanKeyPrefs) {
+    var cleared by remember { mutableStateOf(false) }
+    var test by remember { mutableStateOf("") }
+
+    StepTitle(
+        "Privacy and a quick test",
+        "TenSeven Keyboard has no internet access. Words it learns stay on this phone, and it never learns in " +
+            "password, email, web address or private fields."
+    )
+    SwitchRow("Learn the words I type", "Off means nothing you type is remembered.", prefs.learnWords) { prefs.learnWords = it }
+    OutlinedButton(onClick = {
+        prefs.learnedResetToken = prefs.learnedResetToken + 1
+        cleared = true
+    }) { Text(if (cleared) "Learned words cleared" else "Forget learned words") }
+    HorizontalDivider()
+    Text("Try it here", style = MaterialTheme.typography.titleMedium)
+    OutlinedTextField(
+        value = test,
+        onValueChange = { test = it },
+        label = { Text("Type with your keyboard") },
+        modifier = Modifier.fillMaxWidth()
+    )
+}
