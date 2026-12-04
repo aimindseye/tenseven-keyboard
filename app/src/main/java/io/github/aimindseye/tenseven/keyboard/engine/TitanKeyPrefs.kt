@@ -4,11 +4,11 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONObject
 
-class TitanKeyPrefs(
-    context: Context,
+class TitanKeyPrefs internal constructor(
+    private val prefs: SharedPreferences,
 ) {
-    private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences("titankey_prefs", Context.MODE_PRIVATE)
+    constructor(context: Context) :
+        this(context.applicationContext.getSharedPreferences("titankey_prefs", Context.MODE_PRIVATE))
 
     // Parsed once and refreshed whenever the list is saved, not re-parsed on every Space press.
     @Volatile

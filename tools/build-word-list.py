@@ -88,7 +88,8 @@ def uk_spelling(word, entries):
 
 def prefer_uk_spelling(entries):
     """Ranks each British spelling just above its US one."""
-    for word in list(entries):
+    # Only values of words already in the dict change, so iterating it directly is safe.
+    for word in entries:
         british = uk_spelling(word, entries)
         if british:
             top = max(entries[word], entries[british])
