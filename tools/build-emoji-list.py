@@ -10,14 +10,13 @@ where tone is 1 when the emoji takes a skin tone by inserting the modifier after
 keyboard applies the chosen tone at run time) and 0 otherwise. Skin-tone variants themselves are not listed.
 Run from the repository root:
 
-    python3 tools/build-emoji-list.py [emoji-test.txt annotations.json]
+    python3 tools/build-emoji-list.py
 
-Without paths the pinned sources are downloaded and their SHA-256 checked.
+The pinned sources are downloaded and their SHA-256 checked.
 """
 
 import hashlib
 import json
-import re
 import sys
 import urllib.request
 
@@ -33,7 +32,6 @@ ANNOTATIONS_SHA256 = "6b6b6e0e5f211bc31cf3fa39f385d80dea6cd19ee19bbc6db9071fce3a
 OUTPUT = "app/src/main/res/raw/emoji_en.tsv"
 TONES = {chr(c) for c in range(0x1F3FB, 0x1F400)}
 VS16 = "️"
-LINE = re.compile(r"^([0-9A-F ]+?)\s*;\s*fully-qualified\s*#\s*\S+\s+E[\d.]+\s+(.+)$")
 
 
 def fetch(url, sha):
@@ -50,42 +48,55 @@ def keywords_for(glyph, annotations):
     return entry.get("default", [])
 
 
-def main(argv):
-    if len(argv) == 3:
-        test = open(argv[1], encoding="utf-8").read()
-        ann_text = open(argv[2], encoding="utf-8").read()
-    else:
-        test = fetch(EMOJI_TEST_URL, EMOJI_TEST_SHA256)
-        ann_text = fetch(ANNOTATIONS_URL, ANNOTATIONS_SHA256)
-    annotations = json.loads(ann_text)["annotations"]["annotations"]
+def parse_test_line(line):
+    """(emoji, name) for a fully-qualified line of emoji-test.txt, else None."""
+    code, sep, rest = line.partition(";")
+    status, hash_sign, comment = rest.partition("#")
+    if not sep or not hash_sign or status.strip() != "fully-qualified":
+        return None
+    # The comment is "<emoji> E<version> <name>".
+    parts = comment.strip().split(" ", 2)
+    if len(parts) < 3:
+        return None
+    glyph = "".join(chr(int(cp, 16)) for cp in code.split())
+    return glyph, parts[2].strip()
 
+
+def read_emoji(test):
+    """(rows, all_glyphs): rows are (emoji, name, group, subgroup) without skin-tone variants or components."""
     group = subgroup = ""
     rows = []
     all_glyphs = set()
     for line in test.splitlines():
         if line.startswith("# group:"):
             group = line.split(":", 1)[1].strip()
-            continue
-        if line.startswith("# subgroup:"):
+        elif line.startswith("# subgroup:"):
             subgroup = line.split(":", 1)[1].strip()
-            continue
-        m = LINE.match(line)
-        if not m:
-            continue
-        glyph = "".join(chr(int(cp, 16)) for cp in m.group(1).split())
-        all_glyphs.add(glyph)
-        if group == "Component" or any(ch in TONES for ch in glyph):
-            continue
-        rows.append((glyph, m.group(2).strip(), group, subgroup))
+        else:
+            parsed = parse_test_line(line)
+            if parsed:
+                glyph, name = parsed
+                all_glyphs.add(glyph)
+                if group != "Component" and not any(ch in TONES for ch in glyph):
+                    rows.append((glyph, name, group, subgroup))
+    return rows, all_glyphs
 
+
+def takes_tone(glyph, all_glyphs):
+    rest = glyph[1:]
+    if rest.startswith(VS16):
+        rest = rest[1:]
+    return glyph[0] + "\U0001F3FD" + rest in all_glyphs
+
+
+def main():
+    test = fetch(EMOJI_TEST_URL, EMOJI_TEST_SHA256)
+    annotations = json.loads(fetch(ANNOTATIONS_URL, ANNOTATIONS_SHA256))["annotations"]["annotations"]
+    rows, all_glyphs = read_emoji(test)
+    toned = 0
     with open(OUTPUT, "w", encoding="utf-8", newline="\n") as out:
-        toned = 0
         for glyph, name, grp, sub in rows:
-            first = glyph[0]
-            rest = glyph[1:]
-            if rest.startswith(VS16):
-                rest = rest[1:]
-            tone = 1 if first + "\U0001F3FD" + rest in all_glyphs else 0
+            tone = 1 if takes_tone(glyph, all_glyphs) else 0
             toned += tone
             words = [name, *keywords_for(glyph, annotations), grp.replace("&", "and"), sub.replace("-", " ")]
             search = " ".join(dict.fromkeys(w.lower().replace("\t", " ") for w in words if w))
@@ -94,4 +105,4 @@ def main(argv):
 
 
 if __name__ == "__main__":
-    main(sys.argv)
+    main()

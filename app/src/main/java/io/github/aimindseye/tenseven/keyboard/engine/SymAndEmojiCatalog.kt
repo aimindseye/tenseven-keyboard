@@ -85,7 +85,7 @@ object SymAndEmojiCatalog {
             "💯",
         )
 
-    private const val PREFS = "titankey_emoji"
+    private const val PREFS_FILE = "titankey_emoji"
     private const val KEY_USAGE = "emoji_usage"
     private const val KEY_LEGACY_RECENTS = "recent_emojis"
     private const val QUICK_SIZE = 10
@@ -112,7 +112,7 @@ object SymAndEmojiCatalog {
         loader: Executor,
     ) {
         if (prefs == null) {
-            val p = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            val p = context.applicationContext.getSharedPreferences(PREFS_FILE, Context.MODE_PRIVATE)
             prefs = p
             usage = EmojiUsage(p.getString(KEY_USAGE, null))
             // Earlier versions kept the last 10 emoji; count each once so they stay in the quick row.
