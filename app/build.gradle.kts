@@ -32,8 +32,9 @@ android {
         applicationId = "io.github.aimindseye.tenseven.keyboard"
         minSdk = 34
         targetSdk = 36
-        versionCode = 2
-        versionName = "0.2.0"
+        // tools/build-release.sh passes -Ptenseven.versionName and -Ptenseven.versionCode for a release.
+        versionCode = (project.findProperty("tenseven.versionCode") as String?)?.toInt() ?: 2
+        versionName = (project.findProperty("tenseven.versionName") as String?) ?: "0.2.0"
     }
 
     signingConfigs {
