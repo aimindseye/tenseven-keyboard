@@ -1,0 +1,774 @@
+package io.github.aimindseye.tenseven.keyboard.ime
+
+import android.content.Intent
+import android.inputmethodservice.InputMethodService
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.os.VibrationAttributes
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.view.HapticFeedbackConstants
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import io.github.aimindseye.tenseven.keyboard.engine.PredictionEngine
+import io.github.aimindseye.tenseven.keyboard.engine.SymAndEmojiCatalog
+import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
+import io.github.aimindseye.tenseven.keyboard.ui.HudUiState
+import io.github.aimindseye.tenseven.keyboard.ui.SettingsActivity
+import io.github.aimindseye.tenseven.keyboard.ui.TitanKeyHud
+import java.io.File
+import java.util.concurrent.Executors
+import kotlin.math.abs
+
+class TitanKeyImeService : InputMethodService(),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val store = ViewModelStore()
+    private val savedStateController = SavedStateRegistryController.create(this)
+
+    override val lifecycle: Lifecycle get() = lifecycleRegistry
+    override val viewModelStore: ViewModelStore get() = store
+    override val savedStateRegistry: SavedStateRegistry get() = savedStateController.savedStateRegistry
+
+    private lateinit var prefs: TitanKeyPrefs
+    private lateinit var predictor: PredictionEngine
+    private val ioExecutor = Executors.newSingleThreadExecutor { r -> Thread(r, "TitanKey-io") }
+
+    private val mods = ModifierStateMachine()
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private var hudState by mutableStateOf(HudUiState())
+
+    /** What this field allows. Re-derived on every focus change; [FieldPolicy.Inert] until a field is focused. */
+    private var policy: FieldPolicy = FieldPolicy.Inert
+    private var inputTypeRaw = 0
+
+    private var lastSpaceTime = 0L
+    private var lastCommittedChar: Char? = null
+    private var heldLetterKeyCode: Int = KeyEvent.KEYCODE_UNKNOWN
+    private var pendingLongPressRunnable: Runnable? = null
+
+    // SYM: hold it and press a key to type the symbol blind (the sheet never shows); tap it to open the sheet.
+    private var symHeld = false
+    private var symUsed = false
+    private var seenResetToken = 0
+
+    private val currentWordBuffer = StringBuilder()
+
+    // Tracks last substitution for single-Backspace undo
+    private var lastSubstitutionTrigger: String? = null
+    private var lastSubstitutionExpansion: String? = null
+
+    private val doubleSpaceWindowMs = 350L
+    private val holdToCapDelayMs = 240L
+
+    private val vibrator: Vibrator? by lazy { getSystemService(VibratorManager::class.java)?.defaultVibrator }
+
+    private val titanAltMap = mapOf(
+        KeyEvent.KEYCODE_Q to "0", KeyEvent.KEYCODE_W to "1",
+        KeyEvent.KEYCODE_E to "2", KeyEvent.KEYCODE_R to "3",
+        KeyEvent.KEYCODE_S to "4", KeyEvent.KEYCODE_D to "5",
+        KeyEvent.KEYCODE_F to "6", KeyEvent.KEYCODE_X to "7",
+        KeyEvent.KEYCODE_C to "8", KeyEvent.KEYCODE_V to "9",
+        KeyEvent.KEYCODE_T to "(", KeyEvent.KEYCODE_Y to ")",
+        KeyEvent.KEYCODE_U to "_", KeyEvent.KEYCODE_I to "-",
+        KeyEvent.KEYCODE_O to "+", KeyEvent.KEYCODE_P to "@",
+        KeyEvent.KEYCODE_A to "*", KeyEvent.KEYCODE_G to "/",
+        KeyEvent.KEYCODE_H to ":", KeyEvent.KEYCODE_J to ";",
+        KeyEvent.KEYCODE_K to "'", KeyEvent.KEYCODE_L to "\"",
+        KeyEvent.KEYCODE_Z to "!", KeyEvent.KEYCODE_B to "?",
+        KeyEvent.KEYCODE_N to ",", KeyEvent.KEYCODE_M to "."
+    )
+
+    private val autoPairs = mapOf("{" to "}", "[" to "]", "(" to ")", "\"" to "\"", "'" to "'", "`" to "`")
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateController.performRestore(null)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+        prefs = TitanKeyPrefs(this)
+        predictor = PredictionEngine(File(filesDir, "user_words.tsv"), ioExecutor)
+        SymAndEmojiCatalog.init(this)
+        seenResetToken = prefs.learnedResetToken
+    }
+
+    override fun onDestroy() {
+        predictor.persist()
+        ioExecutor.shutdown()
+        super.onDestroy()
+    }
+
+    override fun onCreateInputView(): View {
+        window?.window?.decorView?.let { decorView ->
+            decorView.setViewTreeLifecycleOwner(this)
+            decorView.setViewTreeViewModelStoreOwner(this)
+            decorView.setViewTreeSavedStateRegistryOwner(this)
+        }
+
+        return ComposeView(this).apply {
+            setViewTreeLifecycleOwner(this@TitanKeyImeService)
+            setViewTreeViewModelStoreOwner(this@TitanKeyImeService)
+            setViewTreeSavedStateRegistryOwner(this@TitanKeyImeService)
+            setContent {
+                TitanKeyHud(
+                    state = hudState,
+                    onSuggestionClick = { chosen -> applySuggestion(chosen) },
+                    onSymbolClick = { sym -> commitSymbolAndClose(sym) },
+                    onEmojiClick = { emoji -> commitEmojiAndClose(emoji) },
+                    onToggleSymSheet = { toggleSymSheet() },
+                    onToggleEmojiTab = { toggleEmojiTab() },
+                    onOpenSettings = { openSettingsActivity() }
+                )
+            }
+        }
+    }
+
+    override fun onEvaluateInputViewShown(): Boolean {
+        super.onEvaluateInputViewShown()
+        return true
+    }
+
+    override fun onComputeInsets(outInsets: Insets) {
+        super.onComputeInsets(outInsets)
+        if (!shouldShowHud()) {
+            outInsets.contentTopInsets = outInsets.visibleTopInsets
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_CONTENT
+        }
+    }
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        cancelPendingHold()
+        clearWordTracking()
+        lastCommittedChar = null
+        lastSpaceTime = 0L
+        symHeld = false
+        symUsed = false
+
+        if (prefs.learnedResetToken != seenResetToken) {
+            seenResetToken = prefs.learnedResetToken
+            predictor.clearLearned()
+        }
+        inputTypeRaw = attribute?.inputType ?: 0
+        policy = if (attribute == null) {
+            FieldPolicy.Inert
+        } else {
+            FieldPolicy.from(attribute.inputType, attribute.imeOptions, attribute.privateImeOptions)
+        }
+        syncHudState()
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        ensureComposeResumed()
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        if (lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+        }
+    }
+
+    override fun onFinishInput() {
+        super.onFinishInput()
+        predictor.persist()
+        policy = FieldPolicy.Inert
+        cancelPendingHold()
+        clearWordTracking()
+        mods.resetAll()
+        symHeld = false
+        hudState = hudState.copy(
+            visible = false,
+            symSheetOpen = false,
+            emojiTabActive = false,
+            emojiQuery = ""
+        )
+    }
+
+    /**
+     * The app moved the cursor (tap, arrow keys, autocomplete in the To: field, rich-text editors rewriting the
+     * text). Our own idea of "the word being typed" is then stale, so forget it instead of editing the wrong text.
+     */
+    override fun onUpdateSelection(
+        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
+        candidatesStart: Int, candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
+        val jumped = newSelStart != newSelEnd || abs(newSelStart - oldSelStart) > 1
+        if (jumped && currentWordBuffer.isNotEmpty()) {
+            clearWordTracking()
+            lastCommittedChar = null
+            syncHudState()
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        if (isTouchPadNoise(keyCode, event)) return true
+
+        // No usable editor (TYPE_NULL, no connection): never swallow keys, the app handles them itself.
+        val ic = currentInputConnection ?: return super.onKeyDown(keyCode, event)
+        if (policy === FieldPolicy.Inert) return super.onKeyDown(keyCode, event)
+
+        if (isSymKey(keyCode, event)) {
+            if (event.repeatCount == 0) {
+                symHeld = true
+                symUsed = false
+                cancelPendingHold()
+            }
+            return true
+        }
+
+        if (hudState.symSheetOpen) {
+            handleSymSheetKeyDown(keyCode, event)
+            return true
+        }
+
+        if (symHeld) {
+            symUsed = true
+            return handleSymChord(keyCode, event, ic)
+        }
+
+        if (mods.onModifierDown(keyCode, event.repeatCount)) {
+            cancelPendingHold()
+            syncHudState()
+            if (event.repeatCount == 0) tickHaptic(45L)
+            return true
+        }
+
+        val altActive = mods.altState != KeyModState.OFF || event.isAltPressed
+        if (keyCode == KeyEvent.KEYCODE_SPACE && altActive) {
+            // Titan 2 firmware turns Alt+Space into U+EE01; swallow it.
+            cancelPendingHold()
+            mods.consumeActiveOneShots()
+            syncHudState()
+            return true
+        }
+
+        if (event.isCtrlPressed) {
+            cancelPendingHold()
+            return super.onKeyDown(keyCode, event)
+        }
+
+        if (altActive && handleAltLayerKey(keyCode, event)) {
+            return true
+        }
+
+        return dispatchStandardKey(keyCode, event, ic)
+    }
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (isTouchPadNoise(keyCode, event)) return true
+        if (isSymKey(keyCode, event)) {
+            val tapped = symHeld && !symUsed
+            symHeld = false
+            symUsed = false
+            if (tapped && policy !== FieldPolicy.Inert) {
+                toggleSymSheet()
+                tickHaptic(45L)
+            }
+            return true
+        }
+        if (keyCode == heldLetterKeyCode) {
+            cancelPendingHold()
+        }
+        if (mods.onModifierUp(keyCode)) {
+            syncHudState()
+            return true
+        }
+        return super.onKeyUp(keyCode, event)
+    }
+
+    /** Titan 2 touchPad sensor emits stray scan code 404; drop it so it never types or steals focus. */
+    private fun isTouchPadNoise(keyCode: Int, event: KeyEvent): Boolean =
+        keyCode == 404 || event.scanCode == 404
+
+    private fun isSymKey(keyCode: Int, event: KeyEvent): Boolean =
+        keyCode == KeyEvent.KEYCODE_SYM || event.scanCode == 253
+
+    /** SYM held + key: type the symbol straight away without ever showing the sheet. */
+    private fun handleSymChord(keyCode: Int, event: KeyEvent, ic: InputConnection): Boolean {
+        if (event.repeatCount > 0) return true
+        when (keyCode) {
+            KeyEvent.KEYCODE_SPACE -> sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
+            KeyEvent.KEYCODE_DEL -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ESCAPE)
+            else -> SymAndEmojiCatalog.keyCodeToSymbol[keyCode]?.let { sym ->
+                finalizeWordBeforeBoundary()
+                commitTextWithOptionalPair(sym, ic)
+                lastCommittedChar = null
+                syncHudState()
+            }
+        }
+        return true
+    }
+
+    private fun handleAltLayerKey(keyCode: Int, event: KeyEvent): Boolean {
+        val altChar = titanAltMap[keyCode] ?: return false
+        cancelPendingHold()
+        if (event.repeatCount == 0) {
+            finalizeWordBeforeBoundary()
+            currentInputConnection?.let { commitTextWithOptionalPair(altChar, it) }
+            lastCommittedChar = null
+            mods.consumeActiveOneShots()
+            syncHudState()
+        }
+        return true
+    }
+
+    private fun dispatchStandardKey(keyCode: Int, event: KeyEvent, ic: InputConnection): Boolean {
+        return when {
+            keyCode == KeyEvent.KEYCODE_SPACE && event.repeatCount == 0 -> {
+                handleSpaceKey(ic)
+                true
+            }
+            keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> {
+                handleLetterKey(keyCode, event, ic)
+                true
+            }
+            keyCode == KeyEvent.KEYCODE_DEL -> handleBackspaceKey(keyCode, event)
+            keyCode == KeyEvent.KEYCODE_ENTER -> {
+                cancelPendingHold()
+                finalizeWordBeforeBoundary()
+                lastCommittedChar = null
+                lastSpaceTime = 0L
+                syncHudState()
+                super.onKeyDown(keyCode, event)
+            }
+            else -> {
+                cancelPendingHold()
+                super.onKeyDown(keyCode, event)
+            }
+        }
+    }
+
+    private fun handleSpaceKey(ic: InputConnection) {
+        cancelPendingHold()
+        clearUndoStates()
+
+        if (tryApplyWordSubstitution(ic)) return
+        if (tryApplyDoubleSpacePeriod(ic)) return
+
+        lastSpaceTime = SystemClock.uptimeMillis()
+        ic.commitText(" ", 1)
+        clearWordTracking()
+        mods.consumeActiveOneShots()
+        syncHudState()
+    }
+
+    private fun tryApplyWordSubstitution(ic: InputConnection): Boolean {
+        val typedWord = currentWordBuffer.toString()
+        if (typedWord.isEmpty() || !policy.substitute) return false
+
+        val sub = prefs.getSubstitutions()[typedWord.lowercase()]
+        if (sub == null) {
+            learn(typedWord)
+            return false
+        }
+        // Only expand if the field really ends with the word we think we typed.
+        if (!fieldEndsWith(ic, typedWord)) return false
+
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(typedWord.length, 0)
+        ic.commitText(sub, 1)
+        ic.endBatchEdit()
+        lastSubstitutionTrigger = typedWord
+        lastSubstitutionExpansion = sub
+        clearWordTracking(keepUndo = true)
+        lastCommittedChar = null
+        lastSpaceTime = SystemClock.uptimeMillis()
+        mods.consumeActiveOneShots()
+        syncHudState()
+        tickHaptic(45L)
+        return true
+    }
+
+    private fun tryApplyDoubleSpacePeriod(ic: InputConnection): Boolean {
+        val now = SystemClock.uptimeMillis()
+        val prev = lastCommittedChar
+        val eligible = policy.doubleSpacePeriod && prefs.doubleSpacePeriod &&
+            now - lastSpaceTime <= doubleSpaceWindowMs &&
+            prev != null && prev.isLetterOrDigit()
+        if (!eligible) return false
+
+        // Check the field itself: "<letter or digit><space>" must be right before the cursor.
+        val before = ic.getTextBeforeCursor(2, 0)?.toString() ?: return false
+        if (before.length != 2 || before[1] != ' ' || !before[0].isLetterOrDigit()) return false
+
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(1, 0)
+        ic.commitText(". ", 1)
+        ic.endBatchEdit()
+        mods.armOneShotShift()
+        lastSpaceTime = 0L
+        lastCommittedChar = null
+        clearWordTracking()
+        syncHudState()
+        tickHaptic(45L)
+        return true
+    }
+
+    private fun handleLetterKey(keyCode: Int, event: KeyEvent, ic: InputConnection) {
+        if (event.repeatCount != 0) return
+
+        cancelPendingHold()
+        clearUndoStates()
+        val baseChar = ('a' + (keyCode - KeyEvent.KEYCODE_A))
+        var upper = mods.shiftState != KeyModState.OFF || event.isShiftPressed
+        if (!upper && shouldAutoCapitalize()) {
+            upper = ic.getCursorCapsMode(inputTypeRaw) != 0
+        }
+        val outChar = if (upper) baseChar.uppercaseChar() else baseChar
+
+        ic.commitText(outChar.toString(), 1)
+        lastCommittedChar = outChar
+        currentWordBuffer.append(outChar)
+
+        mods.consumeActiveOneShots()
+        syncHudState()
+
+        if (prefs.holdToCapitalize) {
+            scheduleHoldToCapitalize(keyCode, baseChar)
+        }
+    }
+
+    private fun shouldAutoCapitalize(): Boolean =
+        prefs.autoCapitalize && policy.autoCapitalize && policy.capsMode != 0 && currentWordBuffer.isEmpty()
+
+    private fun handleBackspaceKey(keyCode: Int, event: KeyEvent): Boolean {
+        cancelPendingHold()
+
+        val trigger = lastSubstitutionTrigger
+        val expansion = lastSubstitutionExpansion
+        val ic = currentInputConnection
+        if (trigger != null && expansion != null && ic != null && fieldEndsWith(ic, expansion)) {
+            ic.beginBatchEdit()
+            ic.deleteSurroundingText(expansion.length, 0)
+            ic.commitText(trigger, 1)
+            ic.endBatchEdit()
+            clearUndoStates()
+            currentWordBuffer.clear()
+            currentWordBuffer.append(trigger)
+            syncHudState()
+            return true
+        }
+        clearUndoStates()
+
+        if (currentWordBuffer.isNotEmpty()) {
+            currentWordBuffer.deleteCharAt(currentWordBuffer.length - 1)
+            syncHudState()
+        }
+        lastCommittedChar = null
+        lastSpaceTime = 0L
+        return super.onKeyDown(keyCode, event)
+    }
+
+    private fun handleSymSheetKeyDown(keyCode: Int, event: KeyEvent) {
+        if (event.repeatCount > 0) return
+
+        if (hudState.emojiTabActive) {
+            handleEmojiTabKey(keyCode, event)
+        } else {
+            handleSymGridKey(keyCode)
+        }
+    }
+
+    private fun handleEmojiTabKey(keyCode: Int, event: KeyEvent) {
+        if (mods.onModifierDown(keyCode, event.repeatCount)) {
+            syncHudState()
+            return
+        }
+
+        val altActive = mods.altState != KeyModState.OFF || event.isAltPressed
+
+        when {
+            altActive && keyCode in SymAndEmojiCatalog.topRowKeyCodes -> {
+                val slotIdx = SymAndEmojiCatalog.topRowKeyCodes.indexOf(keyCode)
+                val picked = hudState.emojiResults.getOrNull(slotIdx)
+                mods.consumeActiveOneShots()
+                if (picked != null) commitEmojiAndClose(picked)
+            }
+            keyCode == KeyEvent.KEYCODE_SPACE -> handleEmojiSpaceKey()
+            keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> {
+                val ch = ('a' + (keyCode - KeyEvent.KEYCODE_A))
+                updateEmojiQuery(hudState.emojiQuery + ch)
+            }
+            keyCode == KeyEvent.KEYCODE_DEL -> handleEmojiBackspaceKey()
+            keyCode == KeyEvent.KEYCODE_ENTER -> {
+                hudState.emojiResults.firstOrNull()?.let { topEmoji ->
+                    mods.resetAll()
+                    commitEmojiAndClose(topEmoji)
+                }
+            }
+            keyCode == KeyEvent.KEYCODE_BACK -> {
+                mods.resetAll()
+                closeSymSheet()
+            }
+        }
+    }
+
+    private fun handleEmojiSpaceKey() {
+        if (hudState.emojiQuery.isNotEmpty() && !hudState.emojiQuery.endsWith(' ')) {
+            hudState = hudState.copy(emojiQuery = hudState.emojiQuery + " ")
+        } else {
+            mods.resetAll()
+            toggleEmojiTab()
+        }
+    }
+
+    private fun handleEmojiBackspaceKey() {
+        if (hudState.emojiQuery.isNotEmpty()) {
+            updateEmojiQuery(hudState.emojiQuery.dropLast(1))
+        } else {
+            mods.resetAll()
+            closeSymSheet()
+        }
+    }
+
+    private fun updateEmojiQuery(nextQuery: String) {
+        hudState = hudState.copy(
+            emojiQuery = nextQuery,
+            emojiResults = SymAndEmojiCatalog.searchEmojis(nextQuery)
+        )
+    }
+
+    private fun handleSymGridKey(keyCode: Int) {
+        if (keyCode == KeyEvent.KEYCODE_SPACE) {
+            toggleEmojiTab()
+            return
+        }
+        val sym = SymAndEmojiCatalog.keyCodeToSymbol[keyCode]
+        if (sym != null) {
+            commitSymbolAndClose(sym)
+            return
+        }
+        if (keyCode == KeyEvent.KEYCODE_DEL || keyCode == KeyEvent.KEYCODE_BACK ||
+            keyCode == KeyEvent.KEYCODE_ENTER
+        ) {
+            closeSymSheet()
+        }
+    }
+
+    private fun commitSymbolAndClose(symbol: String) {
+        finalizeWordBeforeBoundary()
+        currentInputConnection?.let { commitTextWithOptionalPair(symbol, it) }
+        lastCommittedChar = null
+        closeSymSheet()
+    }
+
+    private fun commitEmojiAndClose(emoji: String) {
+        finalizeWordBeforeBoundary()
+        if (!policy.stealth) SymAndEmojiCatalog.recordEmojiUsed(emoji)
+        currentInputConnection?.commitText(emoji, 1)
+        lastCommittedChar = null
+        closeSymSheet()
+    }
+
+    private fun commitTextWithOptionalPair(text: String, ic: InputConnection) {
+        val closing = if (policy.autoPair && prefs.autoPairBrackets) autoPairs[text] else null
+        if (closing != null) {
+            ic.beginBatchEdit()
+            ic.commitText(text + closing, 1)
+            ic.endBatchEdit()
+            // getExtractedText is not supported by WebView editors, so step back with a key event instead.
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_DPAD_LEFT)
+        } else {
+            ic.commitText(text, 1)
+        }
+    }
+
+    private fun applySuggestion(chosen: String) {
+        val ic = currentInputConnection ?: return
+        val typed = currentWordBuffer.toString()
+        if (typed.isNotEmpty() && !fieldEndsWith(ic, typed)) {
+            // The field no longer matches what we think was typed: do nothing rather than edit the wrong text.
+            clearWordTracking()
+            syncHudState()
+            return
+        }
+        ic.beginBatchEdit()
+        if (typed.isNotEmpty()) ic.deleteSurroundingText(typed.length, 0)
+        ic.commitText("$chosen ", 1)
+        ic.endBatchEdit()
+        learn(chosen)
+        clearWordTracking()
+        lastCommittedChar = null
+        lastSpaceTime = SystemClock.uptimeMillis()
+        syncHudState()
+    }
+
+    /** True only if the text right before the cursor is exactly [text]. Unreadable fields never match. */
+    private fun fieldEndsWith(ic: InputConnection, text: String): Boolean =
+        ic.getTextBeforeCursor(text.length, 0)?.toString() == text
+
+    private fun learn(word: String) {
+        if (policy.learn && prefs.learnWords) predictor.learnWord(word)
+    }
+
+    private fun toggleSymSheet() {
+        if (hudState.symSheetOpen) {
+            closeSymSheet()
+        } else {
+            ensureComposeResumed()
+            hudState = hudState.copy(
+                visible = true,
+                symSheetOpen = true,
+                emojiTabActive = false,
+                emojiQuery = "",
+                emojiResults = SymAndEmojiCatalog.quickEmojis
+            )
+            @Suppress("DEPRECATION")
+            showWindow(true)
+        }
+    }
+
+    private fun closeSymSheet() {
+        hudState = hudState.copy(
+            symSheetOpen = false,
+            emojiTabActive = false,
+            emojiQuery = ""
+        )
+        syncHudState()
+    }
+
+    private fun toggleEmojiTab() {
+        val nextEmoji = !hudState.emojiTabActive
+        hudState = hudState.copy(
+            emojiTabActive = nextEmoji,
+            emojiQuery = "",
+            emojiResults = SymAndEmojiCatalog.quickEmojis
+        )
+    }
+
+    private fun openSettingsActivity() {
+        closeSymSheet()
+        val intent = Intent(this, SettingsActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        startActivity(intent)
+    }
+
+    private fun shouldShowHud(): Boolean {
+        if (hudState.symSheetOpen) return true
+        if (policy.stealth || !policy.predict || !prefs.showPredictionBar) return false
+        val hasActiveMod = mods.shiftState != KeyModState.OFF || mods.altState != KeyModState.OFF
+        return currentWordBuffer.isNotEmpty() || hasActiveMod
+    }
+
+    private fun ensureComposeResumed() {
+        if (!lifecycleRegistry.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+            lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        }
+    }
+
+    private fun syncHudState() {
+        val prefix = currentWordBuffer.toString()
+        val suggestions = if (policy.predict && prefs.showPredictionBar && prefix.isNotEmpty()) {
+            predictor.predict(prefix, preserveCaseOf = prefix)
+        } else {
+            emptyList()
+        }
+
+        val show = shouldShowHud()
+        if (show && !hudState.visible) {
+            ensureComposeResumed()
+            @Suppress("DEPRECATION")
+            showWindow(true)
+        }
+        // hudState is compared structurally by Compose, so an unchanged value does not recompose.
+        hudState = hudState.copy(
+            visible = show,
+            suggestions = suggestions,
+            mods = mods.snapshot()
+        )
+    }
+
+    private fun finalizeWordBeforeBoundary() {
+        val w = currentWordBuffer.toString()
+        if (w.length >= 2) learn(w)
+        clearWordTracking()
+    }
+
+    private fun clearWordTracking(keepUndo: Boolean = false) {
+        currentWordBuffer.clear()
+        if (!keepUndo) clearUndoStates()
+    }
+
+    private fun clearUndoStates() {
+        lastSubstitutionTrigger = null
+        lastSubstitutionExpansion = null
+    }
+
+    private fun scheduleHoldToCapitalize(keyCode: Int, baseChar: Char) {
+        heldLetterKeyCode = keyCode
+        val runnable = Runnable {
+            val ic = currentInputConnection ?: return@Runnable
+            val prev = lastCommittedChar ?: return@Runnable
+            if (heldLetterKeyCode == keyCode && prev.equals(baseChar, ignoreCase = true) &&
+                fieldEndsWith(ic, prev.toString())
+            ) {
+                val toggled = if (prev.isLowerCase()) prev.uppercaseChar() else prev.lowercaseChar()
+                ic.beginBatchEdit()
+                ic.deleteSurroundingText(1, 0)
+                ic.commitText(toggled.toString(), 1)
+                ic.endBatchEdit()
+                lastCommittedChar = toggled
+                if (currentWordBuffer.isNotEmpty()) {
+                    currentWordBuffer.setCharAt(currentWordBuffer.length - 1, toggled)
+                }
+                syncHudState()
+                tickHaptic(55L)
+            }
+            heldLetterKeyCode = KeyEvent.KEYCODE_UNKNOWN
+        }
+        pendingLongPressRunnable = runnable
+        mainHandler.postDelayed(runnable, holdToCapDelayMs)
+    }
+
+    private fun cancelPendingHold() {
+        pendingLongPressRunnable?.let { mainHandler.removeCallbacks(it) }
+        pendingLongPressRunnable = null
+        heldLetterKeyCode = KeyEvent.KEYCODE_UNKNOWN
+    }
+
+    private fun tickHaptic(durationMs: Long = 50L) {
+        val v = vibrator
+        if (v != null && v.hasVibrator()) {
+            val pulseMs = maxOf(durationMs, 45L)
+            val effect = VibrationEffect.createOneShot(pulseMs, VibrationEffect.DEFAULT_AMPLITUDE)
+            val attrs = VibrationAttributes.Builder()
+                .setUsage(VibrationAttributes.USAGE_MEDIA)
+                .build()
+            v.vibrate(effect, attrs)
+            return
+        }
+        @Suppress("DEPRECATION")
+        window?.window?.decorView?.performHapticFeedback(
+            HapticFeedbackConstants.LONG_PRESS,
+            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+        )
+    }
+}
