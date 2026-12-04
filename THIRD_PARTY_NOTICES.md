@@ -12,11 +12,13 @@ persons to whom the Software is furnished to do so, subject to the following con
 this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS
 PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED.
 
-## AOSP LatinIME English word list (Apache License 2.0)
+## AOSP LatinIME word lists (Apache License 2.0)
 
-`app/src/main/res/raw/words_en.tsv` is derived from `dictionaries/en_US_wordlist.combined.gz` of the Android Open
-Source Project's LatinIME keyboard (as kept by LineageOS, branch `lineage-22.1`), Copyright (c) 2008 The Android Open
-Source Project, Apache License 2.0 (see LICENSE). Changes: the 50,000 most frequent entries kept, entries marked
+`app/src/main/res/raw/words_en.tsv`, `words_es.tsv`, `words_fr.tsv` and `words_de.tsv` are derived from
+`dictionaries/en_US_wordlist.combined.gz`, `es_wordlist.combined.gz`, `fr_wordlist.combined.gz` and
+`de_wordlist.combined.gz` of the Android Open Source Project's LatinIME keyboard (as kept by LineageOS, branch
+`lineage-22.1`), Copyright (c) 2008 The Android Open Source Project, Apache License 2.0 (see LICENSE). Changes: the
+50,000 (English) or 30,000 (others) most frequent entries kept, entries marked
 possibly offensive or not a word removed, reformatted as `word<TAB>frequency`. Regenerate with
 `tools/build-word-list.py`, which pins the source by SHA-256.
 

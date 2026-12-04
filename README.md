@@ -27,6 +27,9 @@ hardware keys and draws nothing on screen except a thin word bar. It has no inte
 - **Word bar.** Suggestions come from a 50,000-word English list (from AOSP's keyboard, Apache 2.0) plus the words
   you type. Apostrophes are optional: `dont` offers `don't`, `im` offers `I'm`. Typos still find the word: a
   neighbouring Titan 2 key, a missing, extra or swapped letter.
+- **Spanish, French and German.** Pick word bar languages in the wizard's Typing step (30,000 words each, also from
+  AOSP). There is no language switch: every chosen language suggests at once. Accents are optional, so `senor` offers
+  `señor`, `fur` offers `für` and `ecole` offers `école`.
 - **Word pairs.** The keyboard learns which word you usually type after another ("thank" then "you") and puts it first.
   It shows no bar between words for this. Learned words and pairs stay on the phone, are capped, and are erased by
   *Forget learned words*.

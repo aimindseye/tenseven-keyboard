@@ -284,6 +284,33 @@ private fun TypingStep(prefs: TitanKeyPrefs) {
         prefs.emojiShortcodes,
     ) { prefs.emojiShortcodes = it }
     SkinToneRow(prefs)
+    LanguagesRow(prefs)
+}
+
+@Composable
+private fun LanguagesRow(prefs: TitanKeyPrefs) {
+    var chosen by remember { mutableStateOf(prefs.languages) }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text("Word bar languages", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Suggest words from each language you pick. No need to switch: type without accents, like senor, and " +
+                "the word bar offers señor. At least one stays on.",
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            for ((code, name) in TitanKeyPrefs.LANGUAGES) {
+                val on = code in chosen
+                val toggle = {
+                    val next = if (on) chosen - code else chosen + code
+                    if (next.isNotEmpty()) {
+                        prefs.languages = next
+                        chosen = prefs.languages
+                    }
+                }
+                if (on) Button(onClick = toggle) { Text(name) } else OutlinedButton(onClick = toggle) { Text(name) }
+            }
+        }
+    }
 }
 
 @Composable

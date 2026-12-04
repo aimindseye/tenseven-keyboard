@@ -29,4 +29,11 @@ class TitanKeyPrefsTest {
         assertNull(TitanKeyPrefs.parseSubstitutions("not json"))
         assertNull(TitanKeyPrefs.parseSubstitutions(null))
     }
+
+    @Test
+    fun languagesKeepKnownCodesAndNeverEndUpEmpty() {
+        assertEquals(setOf("en"), TitanKeyPrefs.cleanLanguages(null))
+        assertEquals(setOf("en"), TitanKeyPrefs.cleanLanguages(setOf("xx")))
+        assertEquals(listOf("es", "de"), TitanKeyPrefs.cleanLanguages(setOf("de", "es", "xx")).toList())
+    }
 }
