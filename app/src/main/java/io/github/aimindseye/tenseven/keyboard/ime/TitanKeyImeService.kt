@@ -1,9 +1,9 @@
 package io.github.aimindseye.tenseven.keyboard.ime
 
 import android.content.Intent
-import android.inputmethodservice.InputMethodService
 import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
+import android.inputmethodservice.InputMethodService
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -13,8 +13,8 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import android.view.HapticFeedbackConstants
 import android.view.InputDevice
-import android.view.MotionEvent
 import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -43,11 +43,11 @@ import java.io.File
 import java.util.concurrent.Executors
 import kotlin.math.abs
 
-class TitanKeyImeService : InputMethodService(),
+class TitanKeyImeService :
+    InputMethodService(),
     LifecycleOwner,
     ViewModelStoreOwner,
     SavedStateRegistryOwner {
-
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val store = ViewModelStore()
     private val savedStateController = SavedStateRegistryController.create(this)
@@ -94,16 +94,35 @@ class TitanKeyImeService : InputMethodService(),
     private val vibrator: Vibrator? by lazy { getSystemService(VibratorManager::class.java)?.defaultVibrator }
 
     // Titan 2 Alt layer. Matches the device's own key map (TitanKey-A71.kcm) and the printed keycap legends.
-    private val titanAltMap = mapOf(
-        KeyEvent.KEYCODE_Q to "0", KeyEvent.KEYCODE_W to "1", KeyEvent.KEYCODE_E to "2", KeyEvent.KEYCODE_R to "3",
-        KeyEvent.KEYCODE_T to "(", KeyEvent.KEYCODE_Y to ")", KeyEvent.KEYCODE_U to "-", KeyEvent.KEYCODE_I to "_",
-        KeyEvent.KEYCODE_O to "/", KeyEvent.KEYCODE_P to ":",
-        KeyEvent.KEYCODE_A to "@", KeyEvent.KEYCODE_S to "4", KeyEvent.KEYCODE_D to "5", KeyEvent.KEYCODE_F to "6",
-        KeyEvent.KEYCODE_G to "*", KeyEvent.KEYCODE_H to "#", KeyEvent.KEYCODE_J to "+", KeyEvent.KEYCODE_K to "\"",
-        KeyEvent.KEYCODE_L to "'",
-        KeyEvent.KEYCODE_Z to "!", KeyEvent.KEYCODE_X to "7", KeyEvent.KEYCODE_C to "8", KeyEvent.KEYCODE_V to "9",
-        KeyEvent.KEYCODE_B to ".", KeyEvent.KEYCODE_N to ",", KeyEvent.KEYCODE_M to "?"
-    )
+    private val titanAltMap =
+        mapOf(
+            KeyEvent.KEYCODE_Q to "0",
+            KeyEvent.KEYCODE_W to "1",
+            KeyEvent.KEYCODE_E to "2",
+            KeyEvent.KEYCODE_R to "3",
+            KeyEvent.KEYCODE_T to "(",
+            KeyEvent.KEYCODE_Y to ")",
+            KeyEvent.KEYCODE_U to "-",
+            KeyEvent.KEYCODE_I to "_",
+            KeyEvent.KEYCODE_O to "/",
+            KeyEvent.KEYCODE_P to ":",
+            KeyEvent.KEYCODE_A to "@",
+            KeyEvent.KEYCODE_S to "4",
+            KeyEvent.KEYCODE_D to "5",
+            KeyEvent.KEYCODE_F to "6",
+            KeyEvent.KEYCODE_G to "*",
+            KeyEvent.KEYCODE_H to "#",
+            KeyEvent.KEYCODE_J to "+",
+            KeyEvent.KEYCODE_K to "\"",
+            KeyEvent.KEYCODE_L to "'",
+            KeyEvent.KEYCODE_Z to "!",
+            KeyEvent.KEYCODE_X to "7",
+            KeyEvent.KEYCODE_C to "8",
+            KeyEvent.KEYCODE_V to "9",
+            KeyEvent.KEYCODE_B to ".",
+            KeyEvent.KEYCODE_N to ",",
+            KeyEvent.KEYCODE_M to "?",
+        )
 
     private val autoPairs = mapOf("{" to "}", "[" to "]", "(" to ")", "\"" to "\"", "'" to "'", "`" to "`")
 
@@ -154,7 +173,7 @@ class TitanKeyImeService : InputMethodService(),
                     onEmojiClick = { emoji -> commitEmojiAndClose(emoji) },
                     onToggleSymSheet = { toggleSymSheet() },
                     onToggleEmojiTab = { toggleEmojiTab() },
-                    onOpenSettings = { openSettingsActivity() }
+                    onOpenSettings = { openSettingsActivity() },
                 )
             }
         }
@@ -170,7 +189,7 @@ class TitanKeyImeService : InputMethodService(),
             (
                 policy !== FieldPolicy.Inert && !policy.stealth &&
                     (prefs.touchpadGestures || (policy.predict && prefs.showPredictionBar))
-                )
+            )
 
     @Suppress("MissingSuperCall")
     override fun onEvaluateInputViewShown(): Boolean = wantsWindow()
@@ -193,7 +212,10 @@ class TitanKeyImeService : InputMethodService(),
         }
     }
 
-    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+    override fun onStartInput(
+        attribute: EditorInfo?,
+        restarting: Boolean,
+    ) {
         super.onStartInput(attribute, restarting)
         cancelPendingHold()
         clearWordTracking()
@@ -207,16 +229,20 @@ class TitanKeyImeService : InputMethodService(),
             predictor.clearLearned()
         }
         inputTypeRaw = attribute?.inputType ?: 0
-        policy = if (attribute == null) {
-            FieldPolicy.Inert
-        } else {
-            FieldPolicy.from(attribute.inputType, attribute.imeOptions, attribute.privateImeOptions)
-        }
+        policy =
+            if (attribute == null) {
+                FieldPolicy.Inert
+            } else {
+                FieldPolicy.from(attribute.inputType, attribute.imeOptions, attribute.privateImeOptions)
+            }
         applyWindowState()
         syncHudState()
     }
 
-    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+    override fun onStartInputView(
+        info: EditorInfo?,
+        restarting: Boolean,
+    ) {
         super.onStartInputView(info, restarting)
         ensureComposeResumed()
         openSetupOnce()
@@ -257,12 +283,13 @@ class TitanKeyImeService : InputMethodService(),
         clearWordTracking()
         mods.resetAll()
         symHeld = false
-        hudState = hudState.copy(
-            visible = false,
-            symSheetOpen = false,
-            emojiTabActive = false,
-            emojiQuery = ""
-        )
+        hudState =
+            hudState.copy(
+                visible = false,
+                symSheetOpen = false,
+                emojiTabActive = false,
+                emojiQuery = "",
+            )
     }
 
     /**
@@ -270,8 +297,12 @@ class TitanKeyImeService : InputMethodService(),
      * text). Our own idea of "the word being typed" is then stale, so forget it instead of editing the wrong text.
      */
     override fun onUpdateSelection(
-        oldSelStart: Int, oldSelEnd: Int, newSelStart: Int, newSelEnd: Int,
-        candidatesStart: Int, candidatesEnd: Int
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int,
     ) {
         super.onUpdateSelection(oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd)
         val jumped = newSelStart != newSelEnd || abs(newSelStart - oldSelStart) > 1
@@ -282,7 +313,10 @@ class TitanKeyImeService : InputMethodService(),
         }
     }
 
-    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+    override fun onKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
         if (isTouchPadNoise(keyCode, event)) return true
         pad.onKey(SystemClock.uptimeMillis())
 
@@ -337,7 +371,10 @@ class TitanKeyImeService : InputMethodService(),
         return dispatchStandardKey(keyCode, event, ic)
     }
 
-    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+    override fun onKeyUp(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
         if (isTouchPadNoise(keyCode, event)) return true
         if (isSymKey(keyCode, event)) {
             val tapped = symHeld && !symUsed
@@ -360,29 +397,48 @@ class TitanKeyImeService : InputMethodService(),
     }
 
     /** Titan 2 touchPad sensor emits stray scan code 404; drop it so it never types or steals focus. */
-    private fun isTouchPadNoise(keyCode: Int, event: KeyEvent): Boolean =
-        keyCode == 404 || event.scanCode == 404
+    private fun isTouchPadNoise(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = keyCode == 404 || event.scanCode == 404
 
-    private fun isSymKey(keyCode: Int, event: KeyEvent): Boolean =
-        keyCode == KeyEvent.KEYCODE_SYM || event.scanCode == 253
+    private fun isSymKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean = keyCode == KeyEvent.KEYCODE_SYM || event.scanCode == 253
 
     /** SYM held + key: type the symbol straight away without ever showing the sheet. */
-    private fun handleSymChord(keyCode: Int, event: KeyEvent, ic: InputConnection): Boolean {
+    private fun handleSymChord(
+        keyCode: Int,
+        event: KeyEvent,
+        ic: InputConnection,
+    ): Boolean {
         if (event.repeatCount > 0) return true
         when (keyCode) {
-            KeyEvent.KEYCODE_SPACE -> sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
-            KeyEvent.KEYCODE_DEL -> sendDownUpKeyEvents(KeyEvent.KEYCODE_ESCAPE)
-            else -> SymAndEmojiCatalog.keyCodeToSymbol[keyCode]?.let { sym ->
-                finalizeWordBeforeBoundary()
-                commitTextWithOptionalPair(sym, ic)
-                lastCommittedChar = null
-                syncHudState()
+            KeyEvent.KEYCODE_SPACE -> {
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_TAB)
+            }
+
+            KeyEvent.KEYCODE_DEL -> {
+                sendDownUpKeyEvents(KeyEvent.KEYCODE_ESCAPE)
+            }
+
+            else -> {
+                SymAndEmojiCatalog.keyCodeToSymbol[keyCode]?.let { sym ->
+                    finalizeWordBeforeBoundary()
+                    commitTextWithOptionalPair(sym, ic)
+                    lastCommittedChar = null
+                    syncHudState()
+                }
             }
         }
         return true
     }
 
-    private fun handleAltLayerKey(keyCode: Int, event: KeyEvent): Boolean {
+    private fun handleAltLayerKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
         val altChar = titanAltMap[keyCode] ?: return false
         cancelPendingHold()
         if (event.repeatCount == 0) {
@@ -395,17 +451,26 @@ class TitanKeyImeService : InputMethodService(),
         return true
     }
 
-    private fun dispatchStandardKey(keyCode: Int, event: KeyEvent, ic: InputConnection): Boolean {
-        return when {
+    private fun dispatchStandardKey(
+        keyCode: Int,
+        event: KeyEvent,
+        ic: InputConnection,
+    ): Boolean =
+        when {
             keyCode == KeyEvent.KEYCODE_SPACE && event.repeatCount == 0 -> {
                 handleSpaceKey(ic)
                 true
             }
+
             keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> {
                 handleLetterKey(keyCode, event, ic)
                 true
             }
-            keyCode == KeyEvent.KEYCODE_DEL -> handleBackspaceKey(keyCode, event)
+
+            keyCode == KeyEvent.KEYCODE_DEL -> {
+                handleBackspaceKey(keyCode, event)
+            }
+
             keyCode == KeyEvent.KEYCODE_ENTER -> {
                 cancelPendingHold()
                 finalizeWordBeforeBoundary()
@@ -414,12 +479,12 @@ class TitanKeyImeService : InputMethodService(),
                 syncHudState()
                 super.onKeyDown(keyCode, event)
             }
+
             else -> {
                 cancelPendingHold()
                 super.onKeyDown(keyCode, event)
             }
         }
-    }
 
     private fun handleSpaceKey(ic: InputConnection) {
         cancelPendingHold()
@@ -465,9 +530,10 @@ class TitanKeyImeService : InputMethodService(),
     private fun tryApplyDoubleSpacePeriod(ic: InputConnection): Boolean {
         val now = SystemClock.uptimeMillis()
         val prev = lastCommittedChar
-        val eligible = policy.doubleSpacePeriod && prefs.doubleSpacePeriod &&
-            now - lastSpaceTime <= doubleSpaceWindowMs &&
-            prev != null && prev.isLetterOrDigit()
+        val eligible =
+            policy.doubleSpacePeriod && prefs.doubleSpacePeriod &&
+                now - lastSpaceTime <= doubleSpaceWindowMs &&
+                prev != null && prev.isLetterOrDigit()
         if (!eligible) return false
 
         // Check the field itself: "<letter or digit><space>" must be right before the cursor.
@@ -487,7 +553,11 @@ class TitanKeyImeService : InputMethodService(),
         return true
     }
 
-    private fun handleLetterKey(keyCode: Int, event: KeyEvent, ic: InputConnection) {
+    private fun handleLetterKey(
+        keyCode: Int,
+        event: KeyEvent,
+        ic: InputConnection,
+    ) {
         if (event.repeatCount != 0) return
 
         cancelPendingHold()
@@ -514,7 +584,10 @@ class TitanKeyImeService : InputMethodService(),
     private fun shouldAutoCapitalize(): Boolean =
         prefs.autoCapitalize && policy.autoCapitalize && policy.capsMode != 0 && currentWordBuffer.isEmpty()
 
-    private fun handleBackspaceKey(keyCode: Int, event: KeyEvent): Boolean {
+    private fun handleBackspaceKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ): Boolean {
         cancelPendingHold()
 
         val trigger = lastSubstitutionTrigger
@@ -542,7 +615,10 @@ class TitanKeyImeService : InputMethodService(),
         return super.onKeyDown(keyCode, event)
     }
 
-    private fun handleSymSheetKeyDown(keyCode: Int, event: KeyEvent) {
+    private fun handleSymSheetKeyDown(
+        keyCode: Int,
+        event: KeyEvent,
+    ) {
         if (event.repeatCount > 0) return
 
         if (hudState.emojiTabActive) {
@@ -552,7 +628,10 @@ class TitanKeyImeService : InputMethodService(),
         }
     }
 
-    private fun handleEmojiTabKey(keyCode: Int, event: KeyEvent) {
+    private fun handleEmojiTabKey(
+        keyCode: Int,
+        event: KeyEvent,
+    ) {
         if (mods.onModifierDown(keyCode, event.repeatCount)) {
             syncHudState()
             return
@@ -567,18 +646,27 @@ class TitanKeyImeService : InputMethodService(),
                 mods.consumeActiveOneShots()
                 if (picked != null) commitEmojiAndClose(picked)
             }
-            keyCode == KeyEvent.KEYCODE_SPACE -> handleEmojiSpaceKey()
+
+            keyCode == KeyEvent.KEYCODE_SPACE -> {
+                handleEmojiSpaceKey()
+            }
+
             keyCode in KeyEvent.KEYCODE_A..KeyEvent.KEYCODE_Z -> {
                 val ch = ('a' + (keyCode - KeyEvent.KEYCODE_A))
                 updateEmojiQuery(hudState.emojiQuery + ch)
             }
-            keyCode == KeyEvent.KEYCODE_DEL -> handleEmojiBackspaceKey()
+
+            keyCode == KeyEvent.KEYCODE_DEL -> {
+                handleEmojiBackspaceKey()
+            }
+
             keyCode == KeyEvent.KEYCODE_ENTER -> {
                 hudState.emojiResults.firstOrNull()?.let { topEmoji ->
                     mods.resetAll()
                     commitEmojiAndClose(topEmoji)
                 }
             }
+
             keyCode == KeyEvent.KEYCODE_BACK -> {
                 mods.resetAll()
                 closeSymSheet()
@@ -605,10 +693,11 @@ class TitanKeyImeService : InputMethodService(),
     }
 
     private fun updateEmojiQuery(nextQuery: String) {
-        hudState = hudState.copy(
-            emojiQuery = nextQuery,
-            emojiResults = SymAndEmojiCatalog.searchEmojis(nextQuery)
-        )
+        hudState =
+            hudState.copy(
+                emojiQuery = nextQuery,
+                emojiResults = SymAndEmojiCatalog.searchEmojis(nextQuery),
+            )
     }
 
     private fun handleSymGridKey(keyCode: Int) {
@@ -643,7 +732,10 @@ class TitanKeyImeService : InputMethodService(),
         closeSymSheet()
     }
 
-    private fun commitTextWithOptionalPair(text: String, ic: InputConnection) {
+    private fun commitTextWithOptionalPair(
+        text: String,
+        ic: InputConnection,
+    ) {
         val closing = if (policy.autoPair && prefs.autoPairBrackets) autoPairs[text] else null
         if (closing != null) {
             ic.beginBatchEdit()
@@ -677,8 +769,10 @@ class TitanKeyImeService : InputMethodService(),
     }
 
     /** True only if the text right before the cursor is exactly [text]. Unreadable fields never match. */
-    private fun fieldEndsWith(ic: InputConnection, text: String): Boolean =
-        ic.getTextBeforeCursor(text.length, 0)?.toString() == text
+    private fun fieldEndsWith(
+        ic: InputConnection,
+        text: String,
+    ): Boolean = ic.getTextBeforeCursor(text.length, 0)?.toString() == text
 
     private fun learn(word: String) {
         if (policy.learn && prefs.learnWords) predictor.learnWord(word)
@@ -689,42 +783,46 @@ class TitanKeyImeService : InputMethodService(),
             closeSymSheet()
         } else {
             ensureComposeResumed()
-            hudState = hudState.copy(
-                visible = true,
-                symSheetOpen = true,
-                emojiTabActive = false,
-                emojiQuery = "",
-                emojiResults = SymAndEmojiCatalog.quickEmojis
-            )
+            hudState =
+                hudState.copy(
+                    visible = true,
+                    symSheetOpen = true,
+                    emojiTabActive = false,
+                    emojiQuery = "",
+                    emojiResults = SymAndEmojiCatalog.quickEmojis,
+                )
             @Suppress("DEPRECATION")
             showWindow(true)
         }
     }
 
     private fun closeSymSheet() {
-        hudState = hudState.copy(
-            symSheetOpen = false,
-            emojiTabActive = false,
-            emojiQuery = ""
-        )
+        hudState =
+            hudState.copy(
+                symSheetOpen = false,
+                emojiTabActive = false,
+                emojiQuery = "",
+            )
         syncHudState()
         applyWindowState()
     }
 
     private fun toggleEmojiTab() {
         val nextEmoji = !hudState.emojiTabActive
-        hudState = hudState.copy(
-            emojiTabActive = nextEmoji,
-            emojiQuery = "",
-            emojiResults = SymAndEmojiCatalog.quickEmojis
-        )
+        hudState =
+            hudState.copy(
+                emojiTabActive = nextEmoji,
+                emojiQuery = "",
+                emojiResults = SymAndEmojiCatalog.quickEmojis,
+            )
     }
 
     private fun openSettingsActivity() {
         closeSymSheet()
-        val intent = Intent(this, SettingsActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
+        val intent =
+            Intent(this, SettingsActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
         startActivity(intent)
     }
 
@@ -744,11 +842,12 @@ class TitanKeyImeService : InputMethodService(),
 
     private fun syncHudState() {
         val prefix = currentWordBuffer.toString()
-        val suggestions = if (policy.predict && prefs.showPredictionBar && prefix.isNotEmpty()) {
-            predictor.predict(prefix, preserveCaseOf = prefix)
-        } else {
-            emptyList()
-        }
+        val suggestions =
+            if (policy.predict && prefs.showPredictionBar && prefix.isNotEmpty()) {
+                predictor.predict(prefix, preserveCaseOf = prefix)
+            } else {
+                emptyList()
+            }
 
         val show = shouldShowHud()
         if (show && !hudState.visible) {
@@ -757,11 +856,12 @@ class TitanKeyImeService : InputMethodService(),
             showWindow(true)
         }
         // hudState is compared structurally by Compose, so an unchanged value does not recompose.
-        hudState = hudState.copy(
-            visible = show,
-            suggestions = suggestions,
-            mods = mods.snapshot()
-        )
+        hudState =
+            hudState.copy(
+                visible = show,
+                suggestions = suggestions,
+                mods = mods.snapshot(),
+            )
     }
 
     private fun finalizeWordBeforeBoundary() {
@@ -780,28 +880,32 @@ class TitanKeyImeService : InputMethodService(),
         lastSubstitutionExpansion = null
     }
 
-    private fun scheduleHoldToCapitalize(keyCode: Int, baseChar: Char) {
+    private fun scheduleHoldToCapitalize(
+        keyCode: Int,
+        baseChar: Char,
+    ) {
         heldLetterKeyCode = keyCode
-        val runnable = Runnable {
-            val ic = currentInputConnection ?: return@Runnable
-            val prev = lastCommittedChar ?: return@Runnable
-            if (heldLetterKeyCode == keyCode && prev.equals(baseChar, ignoreCase = true) &&
-                fieldEndsWith(ic, prev.toString())
-            ) {
-                val toggled = if (prev.isLowerCase()) prev.uppercaseChar() else prev.lowercaseChar()
-                ic.beginBatchEdit()
-                ic.deleteSurroundingText(1, 0)
-                ic.commitText(toggled.toString(), 1)
-                ic.endBatchEdit()
-                lastCommittedChar = toggled
-                if (currentWordBuffer.isNotEmpty()) {
-                    currentWordBuffer.setCharAt(currentWordBuffer.length - 1, toggled)
+        val runnable =
+            Runnable {
+                val ic = currentInputConnection ?: return@Runnable
+                val prev = lastCommittedChar ?: return@Runnable
+                if (heldLetterKeyCode == keyCode && prev.equals(baseChar, ignoreCase = true) &&
+                    fieldEndsWith(ic, prev.toString())
+                ) {
+                    val toggled = if (prev.isLowerCase()) prev.uppercaseChar() else prev.lowercaseChar()
+                    ic.beginBatchEdit()
+                    ic.deleteSurroundingText(1, 0)
+                    ic.commitText(toggled.toString(), 1)
+                    ic.endBatchEdit()
+                    lastCommittedChar = toggled
+                    if (currentWordBuffer.isNotEmpty()) {
+                        currentWordBuffer.setCharAt(currentWordBuffer.length - 1, toggled)
+                    }
+                    syncHudState()
+                    tickHaptic(55L)
                 }
-                syncHudState()
-                tickHaptic(55L)
+                heldLetterKeyCode = KeyEvent.KEYCODE_UNKNOWN
             }
-            heldLetterKeyCode = KeyEvent.KEYCODE_UNKNOWN
-        }
         pendingLongPressRunnable = runnable
         mainHandler.postDelayed(runnable, holdToCapDelayMs)
     }
@@ -832,22 +936,31 @@ class TitanKeyImeService : InputMethodService(),
         val nx = ((event.x - minX) / spanX).coerceIn(0f, 1f)
         val ny = ((event.y - minY) / spanY).coerceIn(0f, 1f)
 
-        val gesture = when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> {
-                pad.onDown(nx, ny, event.eventTime)
-                null
+        val gesture =
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    pad.onDown(nx, ny, event.eventTime)
+                    null
+                }
+
+                MotionEvent.ACTION_MOVE -> {
+                    pad.onMove(nx, ny)
+                    null
+                }
+
+                MotionEvent.ACTION_UP -> {
+                    pad.onUp(nx, ny, event.eventTime)
+                }
+
+                MotionEvent.ACTION_CANCEL -> {
+                    pad.onCancel()
+                    null
+                }
+
+                else -> {
+                    null
+                }
             }
-            MotionEvent.ACTION_MOVE -> {
-                pad.onMove(nx, ny)
-                null
-            }
-            MotionEvent.ACTION_UP -> pad.onUp(nx, ny, event.eventTime)
-            MotionEvent.ACTION_CANCEL -> {
-                pad.onCancel()
-                null
-            }
-            else -> null
-        }
         when (gesture) {
             is PadGesture.FlickUp -> flickPick(gesture.zone)
             PadGesture.SwipeLeft -> deleteWordBeforeCursor()
@@ -858,15 +971,17 @@ class TitanKeyImeService : InputMethodService(),
 
     private fun flickPick(zone: PadZone) {
         val s = hudState.suggestions
-        val slot = when (zone) {
-            PadZone.LEFT -> 0
-            PadZone.CENTER -> 1
-            PadZone.RIGHT -> 2
-        }
-        val chosen = s.getOrNull(slot)?.takeIf { it.isNotEmpty() }
-            ?: s.getOrNull(1)?.takeIf { it.isNotEmpty() }
-            ?: s.firstOrNull { it.isNotEmpty() }
-            ?: return
+        val slot =
+            when (zone) {
+                PadZone.LEFT -> 0
+                PadZone.CENTER -> 1
+                PadZone.RIGHT -> 2
+            }
+        val chosen =
+            s.getOrNull(slot)?.takeIf { it.isNotEmpty() }
+                ?: s.getOrNull(1)?.takeIf { it.isNotEmpty() }
+                ?: s.firstOrNull { it.isNotEmpty() }
+                ?: return
         applySuggestion(chosen)
         tickHaptic(45L)
     }
@@ -889,16 +1004,18 @@ class TitanKeyImeService : InputMethodService(),
         if (v != null && v.hasVibrator()) {
             val pulseMs = maxOf(durationMs, 45L)
             val effect = VibrationEffect.createOneShot(pulseMs, VibrationEffect.DEFAULT_AMPLITUDE)
-            val attrs = VibrationAttributes.Builder()
-                .setUsage(VibrationAttributes.USAGE_MEDIA)
-                .build()
+            val attrs =
+                VibrationAttributes
+                    .Builder()
+                    .setUsage(VibrationAttributes.USAGE_MEDIA)
+                    .build()
             v.vibrate(effect, attrs)
             return
         }
         @Suppress("DEPRECATION")
         window?.window?.decorView?.performHapticFeedback(
             HapticFeedbackConstants.LONG_PRESS,
-            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING
+            HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING,
         )
     }
 }

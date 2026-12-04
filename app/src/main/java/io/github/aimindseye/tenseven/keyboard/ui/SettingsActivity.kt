@@ -88,7 +88,7 @@ class SettingsActivity : ComponentActivity() {
                         onFinish = {
                             prefs.setupDone = true
                             finish()
-                        }
+                        },
                     )
                 }
             }
@@ -116,7 +116,7 @@ private fun SetupScreen(
     padSample: String,
     onOpenImeSettings: () -> Unit,
     onShowPicker: () -> Unit,
-    onFinish: () -> Unit
+    onFinish: () -> Unit,
 ) {
     var step by remember { mutableStateOf(SetupWizard.startStep(status)) }
 
@@ -127,22 +127,24 @@ private fun SetupScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .safeDrawingPadding()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .safeDrawingPadding()
+                .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Text(
             "TenSeven Keyboard  ·  Step ${SetupWizard.position(step)} of ${SetupWizard.steps.size}",
             style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary
+            color = MaterialTheme.colorScheme.primary,
         )
         Column(
-            modifier = Modifier
-                .weight(1f)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier =
+                Modifier
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             when (step) {
                 SetupStep.Enable -> EnableStep(status, onOpenImeSettings)
@@ -156,7 +158,7 @@ private fun SetupScreen(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             val back = SetupWizard.back(step)
             if (back != null) OutlinedButton(onClick = { step = back }) { Text("Back") } else Row {}
@@ -171,49 +173,66 @@ private fun SetupScreen(
 }
 
 @Composable
-private fun StepTitle(title: String, body: String) {
+private fun StepTitle(
+    title: String,
+    body: String,
+) {
     Text(title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
     Text(body, style = MaterialTheme.typography.bodyMedium)
 }
 
 @Composable
-private fun StatusLine(step: SetupStep, status: ImeStatus) {
+private fun StatusLine(
+    step: SetupStep,
+    status: ImeStatus,
+) {
     val hint = SetupWizard.missingHint(step, status)
     Text(
         hint ?: "Done.",
         color = if (hint == null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-        style = MaterialTheme.typography.labelLarge
+        style = MaterialTheme.typography.labelLarge,
     )
 }
 
 @Composable
-private fun EnableStep(status: ImeStatus, onOpenImeSettings: () -> Unit) {
+private fun EnableStep(
+    status: ImeStatus,
+    onOpenImeSettings: () -> Unit,
+) {
     StepTitle(
         "Switch it on",
-        "Android needs you to turn the keyboard on once. Open keyboard settings and switch on TenSeven Keyboard."
+        "Android needs you to turn the keyboard on once. Open keyboard settings and switch on TenSeven Keyboard.",
     )
     Button(onClick = onOpenImeSettings) { Text("Open keyboard settings") }
     StatusLine(SetupStep.Enable, status)
 }
 
 @Composable
-private fun ChooseStep(status: ImeStatus, onShowPicker: () -> Unit) {
+private fun ChooseStep(
+    status: ImeStatus,
+    onShowPicker: () -> Unit,
+) {
     StepTitle(
         "Make it your keyboard",
         "Pick TenSeven Keyboard in the list that opens. Your physical keys type directly: nothing is drawn on " +
-            "screen except the word bar. Press SYM for symbols, then Space for emoji."
+            "screen except the word bar. Press SYM for symbols, then Space for emoji.",
     )
     Button(onClick = onShowPicker) { Text("Choose keyboard") }
     StatusLine(SetupStep.Choose, status)
 }
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+private fun SwitchRow(
+    title: String,
+    detail: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+) {
     var value by remember { mutableStateOf(checked) }
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
@@ -228,17 +247,35 @@ private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange:
 
 @Composable
 private fun TypingStep(prefs: TitanKeyPrefs) {
-    StepTitle("How you type", "Each of these only applies in normal text fields. Email addresses, web addresses and passwords are always typed exactly as you press the keys.")
-    SwitchRow("Word bar", "Three word suggestions above the keys. Hidden in password and private fields.", prefs.showPredictionBar) { prefs.showPredictionBar = it }
-    SwitchRow("Capitalise sentences", "Start a sentence with a capital letter when the app asks for it.", prefs.autoCapitalize) { prefs.autoCapitalize = it }
-    SwitchRow("Double space makes a full stop", "Two quick spaces become a full stop and a space.", prefs.doubleSpacePeriod) { prefs.doubleSpacePeriod = it }
-    SwitchRow("Hold a letter for a capital", "Holding a letter key swaps it between lower and upper case.", prefs.holdToCapitalize) { prefs.holdToCapitalize = it }
-    SwitchRow("Close brackets and quotes", "Typing ( [ { or a quote adds the closing one.", prefs.autoPairBrackets) { prefs.autoPairBrackets = it }
+    StepTitle(
+        "How you type",
+        "Each of these only applies in normal text fields. Email addresses, web addresses and passwords are always typed exactly as you press the keys.",
+    )
+    SwitchRow("Word bar", "Three word suggestions above the keys. Hidden in password and private fields.", prefs.showPredictionBar) {
+        prefs.showPredictionBar =
+            it
+    }
+    SwitchRow("Capitalise sentences", "Start a sentence with a capital letter when the app asks for it.", prefs.autoCapitalize) {
+        prefs.autoCapitalize =
+            it
+    }
+    SwitchRow("Double space makes a full stop", "Two quick spaces become a full stop and a space.", prefs.doubleSpacePeriod) {
+        prefs.doubleSpacePeriod =
+            it
+    }
+    SwitchRow("Hold a letter for a capital", "Holding a letter key swaps it between lower and upper case.", prefs.holdToCapitalize) {
+        prefs.holdToCapitalize =
+            it
+    }
+    SwitchRow("Close brackets and quotes", "Typing ( [ { or a quote adds the closing one.", prefs.autoPairBrackets) {
+        prefs.autoPairBrackets =
+            it
+    }
     SwitchRow(
         "Touchpad gestures (experimental)",
         "Flick up on the keyboard to pick a word, swipe left to delete a word. Android only sends the touch surface " +
             "to a keyboard that has a window, so this keeps an invisible one on screen. Takes effect in the next text field.",
-        prefs.touchpadGestures
+        prefs.touchpadGestures,
     ) { prefs.touchpadGestures = it }
 }
 
@@ -253,7 +290,7 @@ private fun ShortcutsStep(prefs: TitanKeyPrefs) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text("$t  →  $e", fontFamily = FontFamily.Monospace, modifier = Modifier.weight(1f))
             TextButton(onClick = {
@@ -267,13 +304,13 @@ private fun ShortcutsStep(prefs: TitanKeyPrefs) {
         onValueChange = { trigger = it.take(TitanKeyPrefs.MAX_TRIGGER) },
         label = { Text("Short word") },
         singleLine = true,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     )
     OutlinedTextField(
         value = expansion,
         onValueChange = { expansion = it.take(TitanKeyPrefs.MAX_EXPANSION) },
         label = { Text("Expands to") },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     )
     Button(
         enabled = trigger.isNotBlank() && expansion.isNotEmpty(),
@@ -282,19 +319,22 @@ private fun ShortcutsStep(prefs: TitanKeyPrefs) {
             substitutions = prefs.getSubstitutions()
             trigger = ""
             expansion = ""
-        }
+        },
     ) { Text("Add shortcut") }
 }
 
 @Composable
-private fun PrivacyTestStep(prefs: TitanKeyPrefs, padSample: String) {
+private fun PrivacyTestStep(
+    prefs: TitanKeyPrefs,
+    padSample: String,
+) {
     var cleared by remember { mutableStateOf(false) }
     var test by remember { mutableStateOf("") }
 
     StepTitle(
         "Privacy and a quick test",
         "TenSeven Keyboard has no internet access. Words it learns stay on this phone, and it never learns in " +
-            "password, email, web address or private fields."
+            "password, email, web address or private fields.",
     )
     SwitchRow("Learn the words I type", "Off means nothing you type is remembered.", prefs.learnWords) { prefs.learnWords = it }
     OutlinedButton(onClick = {
@@ -307,12 +347,12 @@ private fun PrivacyTestStep(prefs: TitanKeyPrefs, padSample: String) {
     Text(
         if (padSample.isEmpty()) "Swipe on the keyboard: nothing seen yet." else "Last touch: $padSample",
         style = MaterialTheme.typography.bodySmall,
-        fontFamily = FontFamily.Monospace
+        fontFamily = FontFamily.Monospace,
     )
     OutlinedTextField(
         value = test,
         onValueChange = { test = it },
         label = { Text("Type with your keyboard") },
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth(),
     )
 }

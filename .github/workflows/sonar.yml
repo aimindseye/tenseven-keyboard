@@ -1,0 +1,78 @@
+name: SonarCloud
+
+# CI-based SonarQube Cloud analysis, as in tenseven-launcher. One-time setup: import the repository at
+# https://sonarcloud.io (organization aimindseye), turn Automatic Analysis off under Administration > Analysis Method,
+# and add the repository secret SONAR_TOKEN. Until the secret exists the analysis step is skipped with a notice.
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze
+    permissions:
+      contents: read
+      pull-requests: read
+    # Pull requests from forks get no secrets, so they can't be analyzed here.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      HAS_SONAR_TOKEN: ${{ secrets.SONAR_TOKEN != '' }}
+    steps:
+      - name: Skip without SONAR_TOKEN
+        if: env.HAS_SONAR_TOKEN != 'true'
+        run: echo "::notice::SONAR_TOKEN is not set; SonarCloud analysis skipped (see the comment at the top of sonar.yml)."
+
+      - name: Checkout repository
+        if: env.HAS_SONAR_TOKEN == 'true'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history for blame and new-code detection.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        if: env.HAS_SONAR_TOKEN == 'true'
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Android SDK 36
+        if: env.HAS_SONAR_TOKEN == 'true'
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        if: env.HAS_SONAR_TOKEN == 'true'
+
+      # Sonar reads the Kover coverage (JaCoCo-format XML) and the Android Lint report, so build them first.
+      - name: Build coverage and lint reports
+        if: env.HAS_SONAR_TOKEN == 'true'
+        run: ./gradlew --no-daemon --console=plain --continue :app:koverXmlReportDebug :app:lintDebug
+
+      - name: Run SonarQube Cloud analysis
+        if: env.HAS_SONAR_TOKEN == 'true'
+        uses: SonarSource/sonarqube-scan-action@e805d875275f728fac1885b413934be6d7c63f65 # v8.4.1
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+        with:
+          args: >
+            -Dsonar.qualitygate.wait=true
+            -Dsonar.qualitygate.timeout=300
+            -Dsonar.coverage.jacoco.xmlReportPaths=app/build/reports/kover/reportDebug.xml
+            -Dsonar.androidLint.reportPaths=app/build/reports/lint-results-debug.xml

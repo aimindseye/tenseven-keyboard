@@ -3,7 +3,17 @@ package io.github.aimindseye.tenseven.keyboard.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +38,7 @@ data class HudUiState(
     val emojiQuery: String = "",
     val emojiResults: List<String> = SymAndEmojiCatalog.quickEmojis,
     val suggestions: List<String> = emptyList(),
-    val mods: ModSnapshot = ModSnapshot()
+    val mods: ModSnapshot = ModSnapshot(),
 )
 
 private val BgObsidian = Color(0xFF0B0E14)
@@ -47,28 +57,31 @@ fun TitanKeyHud(
     onEmojiClick: (String) -> Unit,
     onToggleSymSheet: () -> Unit,
     onToggleEmojiTab: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
 ) {
     if (!state.visible) {
         Spacer(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(0.dp)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(0.dp),
         )
         return
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(BgObsidian)
-            .navigationBarsPadding()
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(BgObsidian)
+                .navigationBarsPadding(),
     ) {
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(BorderSteel)
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(BorderSteel),
         )
 
         if (state.symSheetOpen) {
@@ -78,13 +91,13 @@ fun TitanKeyHud(
                 onEmojiClick = onEmojiClick,
                 onCloseSheet = onToggleSymSheet,
                 onToggleEmojiTab = onToggleEmojiTab,
-                onOpenSettings = onOpenSettings
+                onOpenSettings = onOpenSettings,
             )
         } else {
             PredictionMicroBar(
                 state = state,
                 onSuggestionClick = onSuggestionClick,
-                onToggleSymSheet = onToggleSymSheet
+                onToggleSymSheet = onToggleSymSheet,
             )
         }
     }
@@ -94,18 +107,19 @@ fun TitanKeyHud(
 private fun PredictionMicroBar(
     state: HudUiState,
     onSuggestionClick: (String) -> Unit,
-    onToggleSymSheet: () -> Unit
+    onToggleSymSheet: () -> Unit,
 ) {
     val slot0 = state.suggestions.getOrElse(0) { "" }
     val slot1 = state.suggestions.getOrElse(1) { "" }
     val slot2 = state.suggestions.getOrElse(2) { "" }
 
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(40.dp)
-            .padding(horizontal = 6.dp),
-        verticalAlignment = Alignment.CenterVertically
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         ModifierBadge(mods = state.mods)
 
@@ -116,7 +130,7 @@ private fun PredictionMicroBar(
             text = slot0,
             isPrimary = false,
             modifier = Modifier.weight(1f),
-            onClick = { if (slot0.isNotEmpty()) onSuggestionClick(slot0) }
+            onClick = { if (slot0.isNotEmpty()) onSuggestionClick(slot0) },
         )
 
         VerticalDivider()
@@ -126,7 +140,7 @@ private fun PredictionMicroBar(
             text = slot1,
             isPrimary = true,
             modifier = Modifier.weight(1.15f),
-            onClick = { if (slot1.isNotEmpty()) onSuggestionClick(slot1) }
+            onClick = { if (slot1.isNotEmpty()) onSuggestionClick(slot1) },
         )
 
         VerticalDivider()
@@ -136,27 +150,28 @@ private fun PredictionMicroBar(
             text = slot2,
             isPrimary = false,
             modifier = Modifier.weight(1f),
-            onClick = { if (slot2.isNotEmpty()) onSuggestionClick(slot2) }
+            onClick = { if (slot2.isNotEmpty()) onSuggestionClick(slot2) },
         )
 
         Spacer(modifier = Modifier.width(6.dp))
 
         // Quick SYM trigger
         Box(
-            modifier = Modifier
-                .clip(RoundedCornerShape(6.dp))
-                .background(SurfaceSlate)
-                .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
-                .clickable { onToggleSymSheet() }
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center
+            modifier =
+                Modifier
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(SurfaceSlate)
+                    .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
+                    .clickable { onToggleSymSheet() }
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = "SYM",
                 color = AccentCyan,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Monospace
+                fontFamily = FontFamily.Monospace,
             )
         }
     }
@@ -164,29 +179,31 @@ private fun PredictionMicroBar(
 
 @Composable
 private fun ModifierBadge(mods: ModSnapshot) {
-    val (label, color) = when {
-        mods.shift == KeyModState.LOCKED -> "CAPS" to AccentAmber
-        mods.shift != KeyModState.OFF -> "SHFT" to AccentCyan
-        mods.alt == KeyModState.LOCKED -> "ALT!" to AccentAmber
-        mods.alt != KeyModState.OFF -> "ALT" to AccentCyan
-        else -> "TK" to TextMuted
-    }
+    val (label, color) =
+        when {
+            mods.shift == KeyModState.LOCKED -> "CAPS" to AccentAmber
+            mods.shift != KeyModState.OFF -> "SHFT" to AccentCyan
+            mods.alt == KeyModState.LOCKED -> "ALT!" to AccentAmber
+            mods.alt != KeyModState.OFF -> "ALT" to AccentCyan
+            else -> "TK" to TextMuted
+        }
 
     Box(
-        modifier = Modifier
-            .width(42.dp)
-            .clip(RoundedCornerShape(6.dp))
-            .background(SurfaceSlate)
-            .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
-            .padding(vertical = 4.dp),
-        contentAlignment = Alignment.Center
+        modifier =
+            Modifier
+                .width(42.dp)
+                .clip(RoundedCornerShape(6.dp))
+                .background(SurfaceSlate)
+                .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
+                .padding(vertical = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = label,
             color = color,
             fontSize = 10.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
         )
     }
 }
@@ -196,14 +213,15 @@ private fun SuggestionSlot(
     text: String,
     isPrimary: Boolean,
     modifier: Modifier = Modifier,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Box(
-        modifier = modifier
-            .fillMaxHeight()
-            .clickable(enabled = text.isNotEmpty()) { onClick() }
-            .padding(horizontal = 4.dp),
-        contentAlignment = Alignment.Center
+        modifier =
+            modifier
+                .fillMaxHeight()
+                .clickable(enabled = text.isNotEmpty()) { onClick() }
+                .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
     ) {
         Text(
             text = text,
@@ -212,7 +230,7 @@ private fun SuggestionSlot(
             fontWeight = if (isPrimary) FontWeight.SemiBold else FontWeight.Normal,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = TextAlign.Center
+            textAlign = TextAlign.Center,
         )
     }
 }
@@ -220,10 +238,11 @@ private fun SuggestionSlot(
 @Composable
 private fun VerticalDivider() {
     Box(
-        modifier = Modifier
-            .width(1.dp)
-            .height(20.dp)
-            .background(BorderSteel)
+        modifier =
+            Modifier
+                .width(1.dp)
+                .height(20.dp)
+                .background(BorderSteel),
     )
 }
 
@@ -234,62 +253,66 @@ private fun SymAndEmojiSheet(
     onEmojiClick: (String) -> Unit,
     onCloseSheet: () -> Unit,
     onToggleEmojiTab: () -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 6.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
         // Header bar: Mode tabs + Space hint + Settings gear
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 TabChip(
                     label = "SYM (Q–M)",
                     selected = !state.emojiTabActive,
-                    onClick = { if (state.emojiTabActive) onToggleEmojiTab() }
+                    onClick = { if (state.emojiTabActive) onToggleEmojiTab() },
                 )
                 TabChip(
                     label = "EMOJI",
                     selected = state.emojiTabActive,
-                    onClick = { if (!state.emojiTabActive) onToggleEmojiTab() }
+                    onClick = { if (!state.emojiTabActive) onToggleEmojiTab() },
                 )
             }
 
             Text(
-                text = if (state.emojiTabActive) {
-                    if (state.emojiQuery.isEmpty()) "Type to filter • Enter=1st" else "Search: ${state.emojiQuery}"
-                } else {
-                    "Space → Emoji • SYM → Close"
-                },
+                text =
+                    if (state.emojiTabActive) {
+                        if (state.emojiQuery.isEmpty()) "Type to filter • Enter=1st" else "Search: ${state.emojiQuery}"
+                    } else {
+                        "Space → Emoji • SYM → Close"
+                    },
                 color = TextMuted,
                 fontSize = 11.sp,
-                fontFamily = FontFamily.Monospace
+                fontFamily = FontFamily.Monospace,
             )
 
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SurfaceSlate)
-                        .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
-                        .clickable { onOpenSettings() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(SurfaceSlate)
+                            .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
+                            .clickable { onOpenSettings() }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(text = "⚙", color = TextPrimary, fontSize = 12.sp)
                 }
                 Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(SurfaceSlate)
-                        .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
-                        .clickable { onCloseSheet() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
+                    modifier =
+                        Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(SurfaceSlate)
+                            .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
+                            .clickable { onCloseSheet() }
+                            .padding(horizontal = 8.dp, vertical = 3.dp),
                 ) {
                     Text(text = "✕", color = AccentAmber, fontSize = 12.sp, fontWeight = FontWeight.Bold)
                 }
@@ -301,25 +324,26 @@ private fun SymAndEmojiSheet(
             val topKeys = listOf("Q", "W", "E", "R", "T", "Y", "U", "I", "O", "P")
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
                 state.emojiResults.take(10).forEachIndexed { idx, emoji ->
                     Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(SurfaceSlate)
-                            .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
-                            .clickable { onEmojiClick(emoji) }
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        modifier =
+                            Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(SurfaceSlate)
+                                .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
+                                .clickable { onEmojiClick(emoji) }
+                                .padding(vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
                         Text(text = emoji, fontSize = 18.sp)
                         Text(
                             text = topKeys.getOrElse(idx) { "" },
                             color = TextMuted,
                             fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace
+                            fontFamily = FontFamily.Monospace,
                         )
                     }
                 }
@@ -329,31 +353,32 @@ private fun SymAndEmojiSheet(
             SymAndEmojiCatalog.allRows.forEach { rowSpecs ->
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     rowSpecs.forEach { spec ->
                         Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(SurfaceSlate)
-                                .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
-                                .clickable { onSymbolClick(spec.symbol) }
-                                .padding(vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
+                            modifier =
+                                Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(SurfaceSlate)
+                                    .border(1.dp, BorderSteel, RoundedCornerShape(6.dp))
+                                    .clickable { onSymbolClick(spec.symbol) }
+                                    .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
                             Text(
                                 text = spec.symbol,
                                 color = AccentCyan,
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = FontFamily.Monospace,
                             )
                             Text(
                                 text = spec.keyLabel,
                                 color = TextMuted,
                                 fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace
+                                fontFamily = FontFamily.Monospace,
                             )
                         }
                     }
@@ -367,22 +392,23 @@ private fun SymAndEmojiSheet(
 private fun TabChip(
     label: String,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
 ) {
     Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(if (selected) AccentCyan.copy(alpha = 0.18f) else SurfaceSlate)
-            .border(1.dp, if (selected) AccentCyan else BorderSteel, RoundedCornerShape(6.dp))
-            .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 3.dp)
+        modifier =
+            Modifier
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (selected) AccentCyan.copy(alpha = 0.18f) else SurfaceSlate)
+                .border(1.dp, if (selected) AccentCyan else BorderSteel, RoundedCornerShape(6.dp))
+                .clickable { onClick() }
+                .padding(horizontal = 8.dp, vertical = 3.dp),
     ) {
         Text(
             text = label,
             color = if (selected) AccentCyan else TextMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
-            fontFamily = FontFamily.Monospace
+            fontFamily = FontFamily.Monospace,
         )
     }
 }

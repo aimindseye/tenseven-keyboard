@@ -1,0 +1,61 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>ComplexCondition:TitanKeyImeService.kt$TitanKeyImeService$trigger != null &amp;&amp; expansion != null &amp;&amp; ic != null &amp;&amp; fieldEndsWith(ic, expansion)</ID>
+    <ID>CyclomaticComplexMethod:FieldPolicy.kt$FieldPolicy.Companion$fun from( inputType: Int, imeOptions: Int, privateImeOptions: String? = null, ): FieldPolicy</ID>
+    <ID>CyclomaticComplexMethod:PredictionEngine.kt$PredictionEngine$fun predict( prefix: String, preserveCaseOf: String = prefix, ): List&lt;String&gt;</ID>
+    <ID>CyclomaticComplexMethod:TitanKeyImeService.kt$TitanKeyImeService$override fun onKeyDown( keyCode: Int, event: KeyEvent, ): Boolean</ID>
+    <ID>CyclomaticComplexMethod:TitanKeyImeService.kt$TitanKeyImeService$private fun onPadMotion(event: MotionEvent): Boolean</ID>
+    <ID>FunctionOnlyReturningConstant:SetupWizard.kt$SetupWizard$fun canAdvance( @Suppress("UNUSED_PARAMETER") step: SetupStep, @Suppress("UNUSED_PARAMETER") status: ImeStatus, ): Boolean</ID>
+    <ID>LargeClass:TitanKeyImeService.kt$TitanKeyImeService : InputMethodServiceLifecycleOwnerViewModelStoreOwnerSavedStateRegistryOwner</ID>
+    <ID>LongMethod:TitanKeyHud.kt$@Composable private fun SymAndEmojiSheet( state: HudUiState, onSymbolClick: (String) -&gt; Unit, onEmojiClick: (String) -&gt; Unit, onCloseSheet: () -&gt; Unit, onToggleEmojiTab: () -&gt; Unit, onOpenSettings: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:SettingsActivity.kt$( prefs: TitanKeyPrefs, status: ImeStatus, padSample: String, onOpenImeSettings: () -&gt; Unit, onShowPicker: () -&gt; Unit, onFinish: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:TitanKeyHud.kt$( state: HudUiState, onSuggestionClick: (String) -&gt; Unit, onSymbolClick: (String) -&gt; Unit, onEmojiClick: (String) -&gt; Unit, onToggleSymSheet: () -&gt; Unit, onToggleEmojiTab: () -&gt; Unit, onOpenSettings: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:TitanKeyHud.kt$( state: HudUiState, onSymbolClick: (String) -&gt; Unit, onEmojiClick: (String) -&gt; Unit, onCloseSheet: () -&gt; Unit, onToggleEmojiTab: () -&gt; Unit, onOpenSettings: () -&gt; Unit, )</ID>
+    <ID>LongParameterList:TouchpadGestureRecognizerTest.kt$TouchpadGestureRecognizerTest$( r: TouchpadGestureRecognizer, x0: Float, y0: Float, x1: Float, y1: Float, t0: Long = 1000, ms: Long = 150, )</ID>
+    <ID>LoopWithTooManyJumpStatements:TitanKeyPrefs.kt$TitanKeyPrefs.Companion$for</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine$0.45f</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine$0.8f</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine$1.3f</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine$10</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine$3</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine$4f</ID>
+    <ID>MagicNumber:PredictionEngine.kt$PredictionEngine.Companion$32</ID>
+    <ID>MagicNumber:SymAndEmojiCatalog.kt$SymAndEmojiCatalog$10</ID>
+    <ID>MagicNumber:SymAndEmojiCatalog.kt$SymAndEmojiCatalog$15</ID>
+    <ID>MagicNumber:SymAndEmojiCatalog.kt$SymAndEmojiCatalog$20</ID>
+    <ID>MagicNumber:SymAndEmojiCatalog.kt$SymAndEmojiCatalog$9</ID>
+    <ID>MagicNumber:TitanKeyHud.kt$1.15f</ID>
+    <ID>MagicNumber:TitanKeyHud.kt$10</ID>
+    <ID>MagicNumber:TitanKeyImeService.kt$TitanKeyImeService$253</ID>
+    <ID>MagicNumber:TitanKeyImeService.kt$TitanKeyImeService$404</ID>
+    <ID>MagicNumber:TitanKeyImeService.kt$TitanKeyImeService$45L</ID>
+    <ID>MagicNumber:TitanKeyImeService.kt$TitanKeyImeService$50L</ID>
+    <ID>MagicNumber:TitanKeyImeService.kt$TitanKeyImeService$55L</ID>
+    <ID>MagicNumber:TouchpadProbe.kt$TouchpadProbe$16</ID>
+    <ID>MatchingDeclarationName:TitanKeyHud.kt$HudUiState</ID>
+    <ID>MaxLineLength:PredictionEngineTest.kt$PredictionEngineTest$private fun engine(file: File? = null)</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$"Each of these only applies in normal text fields. Email addresses, web addresses and passwords are always typed exactly as you press the keys."</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$"to a keyboard that has a window, so this keeps an invisible one on screen. Takes effect in the next text field."</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$StepTitle("Word shortcuts", "Type the short word and press Space to expand it. Press Backspace right after to undo.")</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$SwitchRow</ID>
+    <ID>MaxLineLength:SettingsActivity.kt$SwitchRow("Learn the words I type", "Off means nothing you type is remembered.", prefs.learnWords) { prefs.learnWords = it }</ID>
+    <ID>MaxLineLength:SetupWizard.kt$SetupWizard$/** Both the enable and choose steps are skippable: Next is never blocked, the status chip just says what is missing. */</ID>
+    <ID>MaxLineLength:TitanKeyImeService.kt$TitanKeyImeService$// screen is what other keyboards get complaints about. The word bar and SYM sheet draw their own background.</ID>
+    <ID>MaxLineLength:TitanKeyPrefs.kt$TitanKeyPrefs$/** Bumped by Settings "Forget learned words"; the keyboard service clears its word list when it sees a new value. */</ID>
+    <ID>MaxLineLength:WordEdit.kt$WordEdit$*</ID>
+    <ID>ReturnCount:FieldPolicy.kt$FieldPolicy.Companion$fun from( inputType: Int, imeOptions: Int, privateImeOptions: String? = null, ): FieldPolicy</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$override fun onKeyDown( keyCode: Int, event: KeyEvent, ): Boolean</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$override fun onKeyUp( keyCode: Int, event: KeyEvent, ): Boolean</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$private fun deleteWordBeforeCursor()</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$private fun onPadMotion(event: MotionEvent): Boolean</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$private fun shouldShowHud(): Boolean</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$private fun tryApplyDoubleSpacePeriod(ic: InputConnection): Boolean</ID>
+    <ID>ReturnCount:TitanKeyImeService.kt$TitanKeyImeService$private fun tryApplyWordSubstitution(ic: InputConnection): Boolean</ID>
+    <ID>ReturnCount:TouchpadGestureRecognizer.kt$TouchpadGestureRecognizer$fun onUp( x: Float, y: Float, timeMs: Long, ): PadGesture?</ID>
+    <ID>ReturnCount:WordEdit.kt$WordEdit$fun lengthOfWordBeforeCursor(before: String): Int</ID>
+    <ID>SpreadOperator:WordEdit.kt$WordEdit$(*SPACES)</ID>
+    <ID>TooManyFunctions:TitanKeyImeService.kt$TitanKeyImeService : InputMethodServiceLifecycleOwnerViewModelStoreOwnerSavedStateRegistryOwner</ID>
+  </CurrentIssues>
+</SmellBaseline>

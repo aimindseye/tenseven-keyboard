@@ -1,5 +1,14 @@
 # TenSeven Keyboard
 
+[![Android](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/android.yml/badge.svg)](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/android.yml)
+[![Checks](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/checks.yml/badge.svg)](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/checks.yml)
+[![CodeQL](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/codeql.yml/badge.svg)](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/codeql.yml)
+[![Security](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/security.yml/badge.svg)](https://github.com/aimindseye/tenseven-keyboard/actions/workflows/security.yml)
+[![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=aimindseye_tenseven-keyboard&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=aimindseye_tenseven-keyboard)
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Platform: Android 14+](https://img.shields.io/badge/Platform-Android_14+-167C80.svg)](#status)
+[![Offline: no internet permission](https://img.shields.io/badge/Offline-no_internet_permission-555.svg)](SECURITY.md)
+
 A small input method for phones with a physical keyboard (built for the Unihertz Titan 2). It types straight from the
 hardware keys and draws nothing on screen except a thin word bar. It has no internet permission.
 
@@ -15,17 +24,22 @@ hardware keys and draws nothing on screen except a thin word bar. It has no inte
 
 ## Status
 
-Unit tests and the debug build pass (`./gradlew :app:testDebugUnitTest :app:assembleDebug`). **Not yet tested on a
+Unit tests, Android Lint, detekt and ktlint pass in CI (see [Quality and CI](#quality-and-ci)). **Not yet tested on a
 device.** Before calling it done, check on a Titan 2: Gmail and Yahoo Mail compose (To, Subject, body), a password
 field, Chrome incognito, Termux, and the SYM / SYM+key / emoji flows.
 
 ## Terminal apps
 
 A terminal app can ask for terminal behaviour by setting `EditorInfo.privateImeOptions` to a string containing
-`io.github.aimindseye.tenseven.keyboard.terminal=1`. TitanKey then types keys exactly as pressed (no word bar, learning,
+`io.github.aimindseye.tenseven.keyboard.terminal=1`. TenSeven Keyboard then types keys exactly as pressed (no word bar, learning,
 shortcuts, capitals or full stops), passes Ctrl, Esc and Tab through, can auto-close brackets and quotes, and keeps no
 keyboard window on screen. Without that option a terminal that reports a "visible password" input type is treated as a
 password field. The SYM sheet still opens.
+
+[TenSeven Terminal](https://github.com/aimindseye/tenseven-terminal) follows this contract. A terminal should use a
+`TYPE_CLASS_TEXT | VISIBLE_PASSWORD | NO_SUGGESTIONS` field (never `TYPE_NULL`, which makes the keyboard step aside),
+write committed text to the shell, turn `deleteSurroundingText` into DEL, and map the key events the keyboard passes
+through: Ctrl combinations, Enter, Backspace, arrows, Tab (SYM+Space) and Esc (SYM+Backspace).
 
 ## Touchpad gestures (experimental, off by default)
 
@@ -68,3 +82,24 @@ uncommitted tracked changes.
 
 You can also use a git-ignored `keystore.properties` or the `TENSEVEN_KEYSTORE*` environment variables.
 Use the same key for every release: Android refuses to update an app signed with a different one.
+
+## Quality and CI
+
+| Workflow | What it checks |
+| --- | --- |
+| Android | Unit tests, debug and release builds, Android Lint, detekt, ktlint, Kover coverage, and that the release APK is not debuggable and has no INTERNET permission |
+| Checks | `tests/run.sh`: shellcheck, XML, no tracked keys or `local.properties`, no INTERNET permission |
+| CodeQL | GitHub code scanning for Kotlin (security-and-quality queries), weekly and on code changes |
+| Security | Gitleaks over the whole history and a MobSF source scan, weekly and on every change |
+| SonarCloud | Quality gate with Kover coverage and Lint, once `SONAR_TOKEN` is set |
+
+Dependabot opens weekly updates for Gradle and GitHub Actions. Every action is pinned to a commit.
+detekt uses SableOS's configuration unchanged; findings from the prototype are in `config/detekt-baseline.xml` and
+new code may not add to it. Run the same gates locally:
+
+```sh
+bash tests/run.sh
+./gradlew :app:testDebugUnitTest :app:lintDebug :app:detekt :app:ktlintCheck -Ptenseven.strictQuality=true
+```
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md). Licensed under the [Apache License 2.0](LICENSE).

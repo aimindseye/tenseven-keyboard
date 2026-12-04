@@ -4,18 +4,22 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kover)
 }
 // Release signing, same scheme as tenseven-launcher. The key never lives in this repository: either a
 // keystore.properties file at the repository root (git-ignored) with storeFile, storePassword, keyAlias and
 // keyPassword, or the environment variables TENSEVEN_KEYSTORE, TENSEVEN_KEYSTORE_PASSWORD, TENSEVEN_KEY_ALIAS and
 // TENSEVEN_KEY_PASSWORD. With neither, the release build is left unsigned. See README.md.
-val keystoreProperties = Properties().apply {
-    val file = rootProject.file("keystore.properties")
-    if (file.isFile) file.inputStream().use { load(it) }
-}
+val keystoreProperties =
+    Properties().apply {
+        val file = rootProject.file("keystore.properties")
+        if (file.isFile) file.inputStream().use { load(it) }
+    }
 
-fun signingValue(property: String, variable: String): String? =
-    (keystoreProperties.getProperty(property) ?: System.getenv(variable))?.takeIf { it.isNotBlank() }
+fun signingValue(
+    property: String,
+    variable: String,
+): String? = (keystoreProperties.getProperty(property) ?: System.getenv(variable))?.takeIf { it.isNotBlank() }
 
 val releaseStoreFile = signingValue("storeFile", "TENSEVEN_KEYSTORE")
 val releaseStorePassword = signingValue("storePassword", "TENSEVEN_KEYSTORE_PASSWORD")
@@ -55,7 +59,7 @@ android {
             isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
+                "proguard-rules.pro",
             )
         }
     }

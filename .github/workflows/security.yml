@@ -1,0 +1,69 @@
+name: Security
+
+# Gitleaks over the history and a MobSF source scan of the Android sources (findings recorded, not
+# failing, as in SableOS and TenSeven Launcher).
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gitleaks:
+    name: Gitleaks secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install Gitleaks 8.30.1
+        run: |
+          set -euo pipefail
+          v=8.30.1
+          curl --proto '=https' --tlsv1.2 -sSfL -o gl.tgz "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_linux_x64.tar.gz"
+          curl --proto '=https' --tlsv1.2 -sSfL -o sums.txt "https://github.com/gitleaks/gitleaks/releases/download/v$v/gitleaks_${v}_checksums.txt"
+          grep " gitleaks_${v}_linux_x64.tar.gz\$" sums.txt | sed "s/gitleaks_${v}_linux_x64.tar.gz/gl.tgz/" | sha256sum -c -
+          tar -xzf gl.tgz gitleaks && sudo install gitleaks /usr/local/bin/
+      - name: Scan history
+        run: gitleaks git --redact --no-banner --exit-code 1 .
+
+  mobsfscan:
+    name: MobSF Android source scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12'
+      - name: Scan
+        run: |
+          set -euo pipefail
+          pip install --quiet --require-hashes --no-deps --only-binary :all: -r .github/requirements/mobsfscan.txt
+          mobsfscan app --sarif --output mobsfscan-results.sarif --type android --no-fail
+          python3 - <<'PY'
+          import json, os
+          doc = json.load(open("mobsfscan-results.sarif"))
+          n = sum(len(r.get("results", [])) for r in doc.get("runs", []))
+          print(f"MOBSFSCAN_SARIF_RESULT_COUNT={n}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"MobSF findings recorded: **{n}**\n")
+          PY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: mobsfscan-results
+          path: mobsfscan-results.sarif
+          retention-days: 30

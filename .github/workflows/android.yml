@@ -1,36 +1,112 @@
-name: Android CI
+name: Android
 
+# Builds the keyboard and runs the quality gates the other TenSeven and SableOS apps run: unit tests, Android Lint,
+# detekt, ktlint and Kover. Findings that predate the gates are recorded in config/detekt-baseline.xml, so the gates
+# are strict here: new findings fail the job. To relax them temporarily, set the repository variable
+# TENSEVEN_STRICT_QUALITY to false (Settings > Secrets and variables > Actions > Variables).
 on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'config/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.editorconfig'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
   push:
     branches: [main]
-  pull_request:
+    paths:
+      - 'app/**'
+      - 'config/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.editorconfig'
+      - '.github/workflows/android.yml'
+      - '!**/*.md'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+    name: build, test and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
         with:
           distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
-      - name: Unit tests
-        run: ./gradlew --no-daemon :app:testDebugUnitTest
-      - name: Lint
-        run: ./gradlew --no-daemon :app:lintDebug
-      - name: Build debug and unsigned release
-        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleRelease
-      - uses: actions/upload-artifact@v4
-        if: always()
+          java-version: '17'
+      - name: Android SDK 36
+        run: |
+          set -euo pipefail
+          sdkmanager="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager -print -quit)"
+          test -n "$sdkmanager"
+          yes | "$sdkmanager" --licenses > /dev/null || true
+          "$sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+      - name: Build, test and check
+        env:
+          STRICT: ${{ vars.TENSEVEN_STRICT_QUALITY || 'true' }}
+        # --continue reports every failing gate in one run.
+        run: >-
+          ./gradlew --no-daemon --console=plain --continue "-Ptenseven.strictQuality=$STRICT"
+          :app:testDebugUnitTest :app:assembleDebug :app:assembleRelease
+          :app:lintDebug :app:detekt :app:ktlintCheck :app:koverXmlReportDebug
+      - name: Verify release manifest
+        run: |
+          set -euo pipefail
+          aapt2="$ANDROID_HOME/build-tools/36.0.0/aapt2"
+          apk="$(find app/build/outputs/apk/release -maxdepth 1 -name '*.apk' -print -quit)"
+          test -n "$apk"
+          badging="$("$aapt2" dump badging "$apk")"
+          grep -q "package: name='io.github.aimindseye.tenseven.keyboard'" <<< "$badging"
+          if grep -q "uses-permission: name='android.permission.INTERNET'" <<< "$badging"; then
+            echo "::error::The release APK requests INTERNET; the keyboard must stay offline."; exit 1
+          fi
+          if grep -q "application-debuggable" <<< "$badging"; then
+            echo "::error::The release APK is debuggable."; exit 1
+          fi
+          echo "Release manifest OK: offline, not debuggable."
+      - name: Kover line coverage (baseline, no threshold)
+        run: |
+          python3 - <<'PY'
+          import os, xml.etree.ElementTree as ET
+          r = ET.parse("app/build/reports/kover/reportDebug.xml").getroot()
+          c = next(x for x in r.findall("counter") if x.attrib.get("type") == "LINE")
+          cov, mis = int(c.attrib["covered"]), int(c.attrib["missed"])
+          pct = cov * 100.0 / (cov + mis) if cov + mis else 0.0
+          print(f"KOVER_LINE_PERCENT_APP={pct:.2f}")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as f:
+              f.write(f"Kover line coverage (app): **{pct:.2f}%** ({cov}/{cov + mis}), baseline only\n")
+          PY
+      - name: Upload APKs
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: reports-and-apks
-          path: |
-            app/build/reports/
-            app/build/test-results/
-            app/build/outputs/apk/
+          name: tenseven-keyboard-apks
+          path: app/build/outputs/apk/
           if-no-files-found: ignore
+          retention-days: 14
+      - name: Upload reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reports
+          path: |
+            **/build/reports/
+            **/build/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

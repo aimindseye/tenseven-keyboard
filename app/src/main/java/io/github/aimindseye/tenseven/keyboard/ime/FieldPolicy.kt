@@ -21,14 +21,21 @@ data class FieldPolicy(
     val autoCapitalize: Boolean,
     val capsMode: Int,
     /** The app declared itself a terminal (see [TERMINAL_OPTION]). */
-    val terminal: Boolean = false
+    val terminal: Boolean = false,
 ) {
     companion object {
         /** Used while no field is focused: never act on anything. */
-        val Inert = FieldPolicy(
-            stealth = true, predict = false, learn = false, substitute = false,
-            doubleSpacePeriod = false, autoPair = false, autoCapitalize = false, capsMode = 0
-        )
+        val Inert =
+            FieldPolicy(
+                stealth = true,
+                predict = false,
+                learn = false,
+                substitute = false,
+                doubleSpacePeriod = false,
+                autoPair = false,
+                autoCapitalize = false,
+                capsMode = 0,
+            )
 
         /**
          * What a terminal app puts in `EditorInfo.privateImeOptions` (for example
@@ -40,12 +47,24 @@ data class FieldPolicy(
          * Terminal mode: keys are typed as pressed (no word bar, learning, shortcuts, capitals or full stops),
          * Ctrl/Esc/Tab pass through, brackets and quotes may auto-close, and no keyboard window is kept on screen.
          */
-        val Terminal = FieldPolicy(
-            stealth = true, predict = false, learn = false, substitute = false,
-            doubleSpacePeriod = false, autoPair = true, autoCapitalize = false, capsMode = 0, terminal = true
-        )
+        val Terminal =
+            FieldPolicy(
+                stealth = true,
+                predict = false,
+                learn = false,
+                substitute = false,
+                doubleSpacePeriod = false,
+                autoPair = true,
+                autoCapitalize = false,
+                capsMode = 0,
+                terminal = true,
+            )
 
-        fun from(inputType: Int, imeOptions: Int, privateImeOptions: String? = null): FieldPolicy {
+        fun from(
+            inputType: Int,
+            imeOptions: Int,
+            privateImeOptions: String? = null,
+        ): FieldPolicy {
             val cls = inputType and InputType.TYPE_MASK_CLASS
             val variation = inputType and InputType.TYPE_MASK_VARIATION
             val flags = inputType and InputType.TYPE_MASK_FLAGS
@@ -59,8 +78,9 @@ data class FieldPolicy(
             val password = isPassword(cls, variation)
             val verbatim = cls == InputType.TYPE_CLASS_TEXT && variation in VERBATIM_VARIATIONS
             val noSuggestions = flags and InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS != 0
-            val incognito = imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
-                privateImeOptions?.contains("incognito", ignoreCase = true) == true
+            val incognito =
+                imeOptions and EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING != 0 ||
+                    privateImeOptions?.contains("incognito", ignoreCase = true) == true
             val textClass = cls == InputType.TYPE_CLASS_TEXT
             val prose = textClass && !password && !verbatim
             val search = imeOptions and EditorInfo.IME_MASK_ACTION == EditorInfo.IME_ACTION_SEARCH
@@ -73,33 +93,45 @@ data class FieldPolicy(
                 doubleSpacePeriod = prose && !search,
                 autoPair = prose,
                 autoCapitalize = textClass && !password && !verbatim,
-                capsMode = capsModeFlags(flags)
+                capsMode = capsModeFlags(flags),
             )
         }
 
-        private val VERBATIM_VARIATIONS = setOf(
-            InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-            InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-            InputType.TYPE_TEXT_VARIATION_URI,
-            InputType.TYPE_TEXT_VARIATION_FILTER,
-            InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
-            InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT
-        )
+        private val VERBATIM_VARIATIONS =
+            setOf(
+                InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
+                InputType.TYPE_TEXT_VARIATION_URI,
+                InputType.TYPE_TEXT_VARIATION_FILTER,
+                InputType.TYPE_TEXT_VARIATION_PERSON_NAME,
+                InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT,
+            )
 
-        private fun isPassword(cls: Int, variation: Int): Boolean = when (cls) {
-            InputType.TYPE_CLASS_TEXT ->
-                variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
-                    variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
-                    variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
-            InputType.TYPE_CLASS_NUMBER -> variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
-            else -> false
-        }
+        private fun isPassword(
+            cls: Int,
+            variation: Int,
+        ): Boolean =
+            when (cls) {
+                InputType.TYPE_CLASS_TEXT -> {
+                    variation == InputType.TYPE_TEXT_VARIATION_PASSWORD ||
+                        variation == InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD ||
+                        variation == InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD
+                }
+
+                InputType.TYPE_CLASS_NUMBER -> {
+                    variation == InputType.TYPE_NUMBER_VARIATION_PASSWORD
+                }
+
+                else -> {
+                    false
+                }
+            }
 
         private fun capsModeFlags(flags: Int): Int =
             flags and (
                 InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS or
                     InputType.TYPE_TEXT_FLAG_CAP_WORDS or
                     InputType.TYPE_TEXT_FLAG_CAP_SENTENCES
-                )
+            )
     }
 }

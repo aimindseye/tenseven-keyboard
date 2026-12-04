@@ -10,7 +10,11 @@ import org.junit.Test
 
 class FieldPolicyTest {
     private val text = InputType.TYPE_CLASS_TEXT
-    private fun policy(type: Int, ime: Int = 0) = FieldPolicy.from(type, ime)
+
+    private fun policy(
+        type: Int,
+        ime: Int = 0,
+    ) = FieldPolicy.from(type, ime)
 
     @Test
     fun plainProseFieldGetsEverything() {
@@ -26,7 +30,7 @@ class FieldPolicyTest {
         for (variation in listOf(
             InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
             InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-            InputType.TYPE_TEXT_VARIATION_URI
+            InputType.TYPE_TEXT_VARIATION_URI,
         )) {
             val p = policy(text or variation)
             assertFalse(p.substitute)
@@ -44,7 +48,7 @@ class FieldPolicyTest {
             text or InputType.TYPE_TEXT_VARIATION_PASSWORD,
             text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
             text or InputType.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_VARIATION_PASSWORD,
         )) {
             val p = policy(type)
             assertTrue(p.stealth)
@@ -78,11 +82,12 @@ class FieldPolicyTest {
 
     @Test
     fun terminalAppsDeclareThemselvesEvenWithAPasswordLikeInputType() {
-        val p = FieldPolicy.from(
-            text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
-            0,
-            "foo=1;" + FieldPolicy.TERMINAL_OPTION + "=1"
-        )
+        val p =
+            FieldPolicy.from(
+                text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+                0,
+                "foo=1;" + FieldPolicy.TERMINAL_OPTION + "=1",
+            )
         assertTrue(p.terminal)
         assertTrue(p.autoPair)
         assertFalse(p.predict || p.learn || p.substitute || p.doubleSpacePeriod || p.autoCapitalize)
