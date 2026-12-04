@@ -33,4 +33,23 @@ object WordEdit {
         while (start > 0 && (text[start - 1].isLetter() || text[start - 1] == '\'')) start--
         return text.substring(start).trim('\'').takeIf { it.isNotEmpty() }
     }
+
+    /** "i", "i'm", "i'll", "i've" and "i'd" with a capital I; null for any other word. */
+    fun capitalI(word: String): String? = if (word in LOWER_I) "I" + word.substring(1) else null
+
+    private val LOWER_I = setOf("i", "i'm", "i'll", "i've", "i'd", "i’m", "i’ll", "i’ve", "i’d")
+
+    /**
+     * True when typing [symbol] should first remove the space before the cursor: [before] (the two characters before
+     * it) is a letter or digit then one space, as after picking a word, and [symbol] is . or , (or ! and ? unless
+     * [frenchSpacing], where a space before them is correct).
+     */
+    fun dropsSpaceBefore(
+        symbol: String,
+        before: CharSequence?,
+        frenchSpacing: Boolean,
+    ): Boolean {
+        val joins = symbol == "." || symbol == "," || (!frenchSpacing && (symbol == "!" || symbol == "?"))
+        return joins && before != null && before.length == 2 && before[1] == ' ' && before[0].isLetterOrDigit()
+    }
 }

@@ -260,6 +260,12 @@ private fun TypingStep(prefs: TitanKeyPrefs) {
         prefs.autoCapitalize =
             it
     }
+    SwitchRow(
+        "Fix small slips",
+        "A lone i becomes I, and the space after a picked word is removed when you type . , ! or ? " +
+            "Backspace right after the space puts the small i back.",
+        prefs.autoFix,
+    ) { prefs.autoFix = it }
     SwitchRow("Double space makes a full stop", "Two quick spaces become a full stop and a space.", prefs.doubleSpacePeriod) {
         prefs.doubleSpacePeriod =
             it
@@ -309,6 +315,11 @@ private fun LanguagesRow(prefs: TitanKeyPrefs) {
                 }
                 if (on) Button(onClick = toggle) { Text(name) } else OutlinedButton(onClick = toggle) { Text(name) }
             }
+        }
+    }
+    if ("en" in chosen) {
+        SwitchRow("British spelling", "English suggestions spell colour, organise and travelled the UK way.", prefs.britishSpelling) {
+            prefs.britishSpelling = it
         }
     }
 }

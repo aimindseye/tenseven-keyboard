@@ -82,7 +82,7 @@ class TitanKeyImeService :
     private var symHeld = false
     private var symUsed = false
     private var seenResetToken = 0
-    private var loadedLanguages: Set<String> = emptySet()
+    private var loadedLists: List<Int> = emptyList()
 
     private val currentWordBuffer = StringBuilder()
 
@@ -92,6 +92,9 @@ class TitanKeyImeService :
     // Tracks last substitution for single-Backspace undo
     private var lastSubstitutionTrigger: String? = null
     private var lastSubstitutionExpansion: String? = null
+
+    // True after Backspace undid a capital-I fix, so the next space leaves the small i alone.
+    private var autoFixUndone = false
 
     private val doubleSpaceWindowMs = 350L
     private val wordLookback = 64
@@ -497,14 +500,55 @@ class TitanKeyImeService :
         cancelPendingHold()
         clearUndoStates()
 
+        val fixed = fixCapitalI(ic)
         if (tryApplyWordSubstitution(ic)) return
         if (tryApplyDoubleSpacePeriod(ic)) return
 
         lastSpaceTime = SystemClock.uptimeMillis()
         ic.commitText(" ", 1)
         clearWordTracking()
+        if (fixed != null) {
+            // Backspace right away puts the small i back.
+            lastSubstitutionTrigger = fixed.first
+            lastSubstitutionExpansion = fixed.second + " "
+            autoFixUndone = false
+        }
         mods.consumeActiveOneShots()
         syncHudState()
+    }
+
+    /**
+     * Turns a lone "i" (or "i'm" and the like) that was just typed into "I". Returns (typed, fixed) when it did.
+     * Only for English, in fields that allow word shortcuts, and not right after Backspace undid the same fix.
+     */
+    private fun fixCapitalI(ic: InputConnection): Pair<String, String>? {
+        val typed = currentWordBuffer.toString()
+        val undone = autoFixUndone
+        autoFixUndone = false
+        val fixed = WordEdit.capitalI(typed)?.takeIf { !undone && autoFixAllowed() && fieldEndsWith(ic, typed) }
+        if (fixed == null) return null
+        ic.beginBatchEdit()
+        ic.deleteSurroundingText(typed.length, 0)
+        ic.commitText(fixed, 1)
+        ic.endBatchEdit()
+        currentWordBuffer.clear()
+        currentWordBuffer.append(fixed)
+        return typed to fixed
+    }
+
+    private fun autoFixAllowed(): Boolean {
+        val field = policy.substitute && !shortcodeActive
+        return field && prefs.autoFix && "en" in prefs.languages
+    }
+
+    /** Removes the space a picked word left before . , ! or ? */
+    private fun dropSpaceBeforePunctuation(
+        symbol: String,
+        ic: InputConnection,
+    ) {
+        if (!policy.substitute || !prefs.autoFix || currentWordBuffer.isNotEmpty()) return
+        val french = "fr" in prefs.languages
+        if (WordEdit.dropsSpaceBefore(symbol, ic.getTextBeforeCursor(2, 0), french)) ic.deleteSurroundingText(1, 0)
     }
 
     private fun tryApplyWordSubstitution(ic: InputConnection): Boolean {
@@ -608,6 +652,7 @@ class TitanKeyImeService :
             clearUndoStates()
             currentWordBuffer.clear()
             currentWordBuffer.append(trigger)
+            autoFixUndone = true
             syncHudState()
             return true
         }
@@ -763,6 +808,8 @@ class TitanKeyImeService :
             }
 
             else -> {
+                fixCapitalI(ic)
+                dropSpaceBeforePunctuation(symbol, ic)
                 finalizeWordBeforeBoundary()
                 commitTextWithOptionalPair(symbol, ic)
             }
@@ -852,11 +899,11 @@ class TitanKeyImeService :
      * again when the choice changes in Settings.
      */
     private fun loadWordList() {
-        val wanted = prefs.languages
-        if (wanted == loadedLanguages) return
-        loadedLanguages = wanted
+        val british = prefs.britishSpelling
+        val ids = prefs.languages.mapNotNull { if (it == "en" && british) R.raw.words_en_gb else WORD_LISTS[it] }
+        if (ids == loadedLists) return
+        loadedLists = ids
         val res = resources
-        val ids = wanted.mapNotNull { WORD_LISTS[it] }
         ioExecutor.execute {
             val lexicon =
                 runCatching {
@@ -868,7 +915,7 @@ class TitanKeyImeService :
                         readers.forEach { it.close() }
                     }
                 }.getOrNull() ?: return@execute
-            mainHandler.post { if (loadedLanguages == wanted) predictor.setBase(lexicon) }
+            mainHandler.post { if (loadedLists == ids) predictor.setBase(lexicon) }
         }
     }
 
