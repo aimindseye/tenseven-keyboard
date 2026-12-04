@@ -1,5 +1,6 @@
 package io.github.aimindseye.tenseven.keyboard
 
+import io.github.aimindseye.tenseven.keyboard.engine.HoldLetter
 import io.github.aimindseye.tenseven.keyboard.engine.TitanKeyPrefs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -28,5 +29,13 @@ class TitanKeyPrefsTest {
     fun corruptStoredDataFallsBackInsteadOfCrashing() {
         assertNull(TitanKeyPrefs.parseSubstitutions("not json"))
         assertNull(TitanKeyPrefs.parseSubstitutions(null))
+    }
+
+    @Test
+    fun holdLetterKeepsTheOldCapitalSettingAndReadsNewChoices() {
+        assertEquals(HoldLetter.CAPITAL, HoldLetter.decode(null, legacyCapital = true))
+        assertEquals(HoldLetter.NOTHING, HoldLetter.decode(null, legacyCapital = false))
+        assertEquals(HoldLetter.SYMBOL, HoldLetter.decode("symbol", legacyCapital = false))
+        assertEquals(HoldLetter.CAPITAL, HoldLetter.decode("garbage", legacyCapital = true))
     }
 }

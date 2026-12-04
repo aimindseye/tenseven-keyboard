@@ -22,9 +22,14 @@ class TitanKeyPrefs(
         get() = prefs.getBoolean("double_space_period", true)
         set(value) = prefs.edit().putBoolean("double_space_period", value).apply()
 
-    var holdToCapitalize: Boolean
-        get() = prefs.getBoolean("hold_to_capitalize", true)
-        set(value) = prefs.edit().putBoolean("hold_to_capitalize", value).apply()
+    /** What holding a letter key does. Older versions stored only an on/off "hold for a capital". */
+    var holdLetter: HoldLetter
+        get() =
+            HoldLetter.decode(
+                prefs.getString(KEY_HOLD_LETTER, null),
+                legacyCapital = prefs.getBoolean("hold_to_capitalize", true),
+            )
+        set(value) = prefs.edit().putString(KEY_HOLD_LETTER, value.key).apply()
 
     var autoPairBrackets: Boolean
         get() = prefs.getBoolean("auto_pair_brackets", false)
@@ -101,6 +106,7 @@ class TitanKeyPrefs(
 
     companion object {
         private const val KEY_SUBS_JSON = "substitutions_json"
+        private const val KEY_HOLD_LETTER = "hold_letter"
         const val MAX_TRIGGER = 16
         const val MAX_EXPANSION = 200
         const val MAX_SUBSTITUTIONS = 100
@@ -143,5 +149,27 @@ class TitanKeyPrefs(
                 sanitize(m)
             }.getOrNull()
         }
+    }
+}
+
+/** What holding a letter key does. */
+enum class HoldLetter(
+    val key: String,
+) {
+    /** Nothing: a held key types its letter once. */
+    NOTHING("nothing"),
+
+    /** Swaps the letter between lower and upper case. */
+    CAPITAL("capital"),
+
+    /** Types the symbol printed on the key (the Alt layer), like Titan 2's own keyboard. */
+    SYMBOL("symbol"),
+    ;
+
+    companion object {
+        fun decode(
+            key: String?,
+            legacyCapital: Boolean,
+        ): HoldLetter = entries.firstOrNull { it.key == key } ?: if (legacyCapital) CAPITAL else NOTHING
     }
 }
