@@ -29,6 +29,13 @@ object SetupWizard {
         else -> SetupStep.Typing
     }
 
+    /** After returning from a system page: leave Enable once it is on, and Choose once it is selected. */
+    fun advanceWhenDone(step: SetupStep, status: ImeStatus): SetupStep = when {
+        step == SetupStep.Enable && status.enabled -> SetupStep.Choose
+        step == SetupStep.Choose && status.selected -> SetupStep.Typing
+        else -> step
+    }
+
     /** Both the enable and choose steps are skippable: Next is never blocked, the status chip just says what is missing. */
     fun canAdvance(@Suppress("UNUSED_PARAMETER") step: SetupStep, @Suppress("UNUSED_PARAMETER") status: ImeStatus): Boolean = true
 
