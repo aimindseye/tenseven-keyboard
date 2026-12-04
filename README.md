@@ -33,24 +33,20 @@ A later "Scroll Assistant" (accessibility service) is a separate feature.
 
 ## Release (GitHub install, signed)
 
-Same scheme as `tenseven-launcher`: use the same release keystore (`~/tenseven-release-2.jks`, alias `tenseven`).
-Never commit it. Give the build the key with a git-ignored `keystore.properties` at the repository root
-
-```properties
-storeFile=/absolute/path/tenseven-release-2.jks
-storePassword=...
-keyAlias=tenseven
-keyPassword=...
-```
-
-or the environment variables `TENSEVEN_KEYSTORE`, `TENSEVEN_KEYSTORE_PASSWORD`, `TENSEVEN_KEY_ALIAS`,
-`TENSEVEN_KEY_PASSWORD`, then:
+Same script usage as `tenseven-launcher`. Use the same release keystore (`~/tenseven-release-2.jks`, alias
+`tenseven`) and never commit it.
 
 ```bash
-./gradlew :app:assembleRelease
-adb install -r app/build/outputs/apk/release/app-release.apk
+bash tools/build-release.sh KEYSTORE ALIAS VERSION [VERSION_CODE]
+# example: bash tools/build-release.sh ~/tenseven-release-2.jks tenseven 0.2.1
 ```
 
-Without a key the build still succeeds but writes an unsigned APK, which Android will not install. Use the same key
-for every release: Android refuses to update an app signed with a different one. Attach the signed APK to a GitHub
-Release.
+It asks for the keystore password (or reads `TENSEVEN_KEYSTORE_PASSWORD`), runs the tests and lint, builds the
+signed release, checks the signature, package name, version and that it is not debuggable, then writes
+`TenSeven-Keyboard-VERSION.apk`, `SHA256SUMS` and `SOURCE_COMMIT.txt` to
+`~/Downloads/tenseven-keyboard-release/VERSION` (override with `TENSEVEN_RELEASE_DIR`) and prints the
+`gh release create` command. VERSION_CODE defaults to MAJOR*10000 + MINOR*100 + PATCH. The repository must have no
+uncommitted tracked changes.
+
+You can also use a git-ignored `keystore.properties` or the `TENSEVEN_KEYSTORE*` environment variables.
+Use the same key for every release: Android refuses to update an app signed with a different one.
