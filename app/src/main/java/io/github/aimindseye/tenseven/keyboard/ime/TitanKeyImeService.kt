@@ -112,6 +112,8 @@ class TitanKeyImeService : InputMethodService(),
         predictor = PredictionEngine(File(filesDir, "user_words.tsv"), ioExecutor)
         SymAndEmojiCatalog.init(this)
         seenResetToken = prefs.learnedResetToken
+        // Android starts this service the moment the keyboard is selected: open the wizard right away.
+        openSetupOnce()
     }
 
     override fun onDestroy() {
@@ -183,6 +185,20 @@ class TitanKeyImeService : InputMethodService(),
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
         super.onStartInputView(info, restarting)
         ensureComposeResumed()
+        openSetupOnce()
+    }
+
+    /**
+     * Right after the user selects the keyboard (and again on the first field focus if that start was blocked) open
+     * the setup wizard, like the launcher does when it becomes the home app. It stops once the wizard has opened.
+     * Android may refuse a background activity start; then nothing happens and the app icon still opens it.
+     */
+    private fun openSetupOnce() {
+        // The wizard itself sets setupPrompted when it really opens, so a start that Android silently blocks
+        // is simply tried again the next time a field is focused.
+        if (prefs.setupDone || prefs.setupPrompted) return
+        val intent = Intent(this, SettingsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(intent) }
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {

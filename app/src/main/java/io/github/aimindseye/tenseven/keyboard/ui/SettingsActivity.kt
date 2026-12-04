@@ -26,6 +26,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -48,6 +49,8 @@ class SettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val prefs = TitanKeyPrefs(this)
+        // The keyboard opens this screen by itself until it has really been shown once.
+        prefs.setupPrompted = true
 
         setContent {
             MaterialTheme(colorScheme = darkColorScheme()) {
@@ -92,6 +95,12 @@ private fun SetupScreen(
     onFinish: () -> Unit
 ) {
     var step by remember { mutableStateOf(SetupWizard.startStep(status)) }
+
+    // Coming back from Android's keyboard settings or the picker: move on once that step is done.
+    LaunchedEffect(status) {
+        val moved = SetupWizard.advanceWhenDone(step, status)
+        if (moved != step) step = moved
+    }
 
     Column(
         modifier = Modifier

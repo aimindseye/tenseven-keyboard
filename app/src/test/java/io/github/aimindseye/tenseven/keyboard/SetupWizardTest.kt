@@ -31,4 +31,14 @@ class SetupWizardTest {
         assertTrue(SetupWizard.missingHint(SetupStep.Enable, none) != null)
         assertNull(SetupWizard.missingHint(SetupStep.Typing, none))
     }
+
+    @Test
+    fun movesOnWhenAStepBecomesDone() {
+        val on = ImeStatus(enabled = true, selected = false)
+        val picked = ImeStatus(enabled = true, selected = true)
+        assertEquals(SetupStep.Choose, SetupWizard.advanceWhenDone(SetupStep.Enable, on))
+        assertEquals(SetupStep.Typing, SetupWizard.advanceWhenDone(SetupStep.Choose, picked))
+        assertEquals(SetupStep.Enable, SetupWizard.advanceWhenDone(SetupStep.Enable, ImeStatus(false, false)))
+        assertEquals(SetupStep.Shortcuts, SetupWizard.advanceWhenDone(SetupStep.Shortcuts, picked))
+    }
 }
