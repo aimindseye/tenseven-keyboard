@@ -52,7 +52,7 @@ jobs:
       - name: Scan
         run: |
           set -euo pipefail
-          pip install --quiet --require-hashes --only-binary :all: -r .github/requirements/mobsfscan.txt
+          pip install --quiet --require-hashes --no-deps --only-binary :all: -r .github/requirements/mobsfscan.txt
           mobsfscan app --sarif --output mobsfscan-results.sarif --type android --no-fail
           python3 - <<'PY'
           import json, os
