@@ -19,6 +19,14 @@ Unit tests and the debug build pass (`./gradlew :app:testDebugUnitTest :app:asse
 device.** Before calling it done, check on a Titan 2: Gmail and Yahoo Mail compose (To, Subject, body), a password
 field, Chrome incognito, Termux, and the SYM / SYM+key / emoji flows.
 
+## Terminal apps
+
+A terminal app can ask for terminal behaviour by setting `EditorInfo.privateImeOptions` to a string containing
+`io.github.aimindseye.tenseven.keyboard.terminal=1`. TitanKey then types keys exactly as pressed (no word bar, learning,
+shortcuts, capitals or full stops), passes Ctrl, Esc and Tab through, can auto-close brackets and quotes, and keeps no
+keyboard window on screen. Without that option a terminal that reports a "visible password" input type is treated as a
+password field. The SYM sheet still opens.
+
 ## Touchpad gestures (experimental, off by default)
 
 The Titan keyboard's touch surface is a separate input device. Android delivers it to a keyboard that has a window on

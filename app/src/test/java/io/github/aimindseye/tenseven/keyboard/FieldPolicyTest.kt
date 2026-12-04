@@ -75,4 +75,24 @@ class FieldPolicyTest {
         val p = policy(InputType.TYPE_NULL)
         assertTrue(p === FieldPolicy.Inert)
     }
+
+    @Test
+    fun terminalAppsDeclareThemselvesEvenWithAPasswordLikeInputType() {
+        val p = FieldPolicy.from(
+            text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,
+            0,
+            "foo=1;" + FieldPolicy.TERMINAL_OPTION + "=1"
+        )
+        assertTrue(p.terminal)
+        assertTrue(p.autoPair)
+        assertFalse(p.predict || p.learn || p.substitute || p.doubleSpacePeriod || p.autoCapitalize)
+        assertTrue(p.stealth)
+    }
+
+    @Test
+    fun withoutTheOptionAVisiblePasswordFieldIsStillStealth() {
+        val p = FieldPolicy.from(text or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, 0, null)
+        assertFalse(p.terminal)
+        assertFalse(p.autoPair)
+    }
 }
