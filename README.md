@@ -30,3 +30,27 @@ A later "Scroll Assistant" (accessibility service) is a separate feature.
 - Alt layer: the prototype maps Alt+U to `_` and Alt+I to `-`; the Sable keyboard's owner-confirmed legends say the
   opposite. Check against the printed keys.
 - `minSdk` is 34. A stock Titan 2 may run an older Android; lower it if so.
+
+## Release (GitHub install, signed)
+
+Same scheme as `tenseven-launcher`: use the same release keystore (`~/tenseven-release-2.jks`, alias `tenseven`).
+Never commit it. Give the build the key with a git-ignored `keystore.properties` at the repository root
+
+```properties
+storeFile=/absolute/path/tenseven-release-2.jks
+storePassword=...
+keyAlias=tenseven
+keyPassword=...
+```
+
+or the environment variables `TENSEVEN_KEYSTORE`, `TENSEVEN_KEYSTORE_PASSWORD`, `TENSEVEN_KEY_ALIAS`,
+`TENSEVEN_KEY_PASSWORD`, then:
+
+```bash
+./gradlew :app:assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Without a key the build still succeeds but writes an unsigned APK, which Android will not install. Use the same key
+for every release: Android refuses to update an app signed with a different one. Attach the signed APK to a GitHub
+Release.
